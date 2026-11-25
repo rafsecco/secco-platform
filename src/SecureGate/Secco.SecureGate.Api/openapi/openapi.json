@@ -5065,6 +5065,15 @@
               "null",
               "string"
             ]
+          },
+          "effectiveRoles": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

@@ -2431,6 +2431,60 @@ Os atributos **só saem para a conta dona do tenant consultado**: o membro por v
 
 ---
 
+## ADR-0060: "Acessar como" é pré-visualização por perfis no produto-portal — a plataforma não emite token de representação
+
+**Status:** Aceita
+**Data:** 2026-11-25
+**Encerra:** a capacidade de representação que a ADR-0031 deixou prevista sobre o token exchange, e a pergunta da ADR-0053 sobre a coluna `OnBehalfOfId`
+**Issue:** [#6](https://github.com/rafsecco/secco-platform/issues/6)
+
+### Contexto
+
+A issue #6 pediu o "acessar como": o admin do tenant vê a aplicação como um usuário dele, para dar suporte. A inspiração é o Moodle, que tem dois recursos diferentes com nomes parecidos. O **"Mudar papel para…"** mostra o curso como um papel o veria, sem virar ninguém. O **"Acessar como"** troca a sessão pela da pessoa, com os dados e a escrita dela.
+
+O caso real do `secco-intranet` é o primeiro. O `intranet-admin` cria perfis e os atribui, e precisa conferir que a pessoa enxerga o que ele pretendia: menu, páginas, botões e o conteúdo dos setores dela. O que é **pessoal** do alvo (notificações, itens atribuídos só a ele) ficou fora, por decisão do dono do produto.
+
+Avaliada como token de representação (`sub` do alvo com claim `act`, RFC 8693, sobre o mecanismo da ADR-0031), a #6 esbarra em três coisas que o modelo atual não fecha:
+
+- **"Somente leitura" não tem onde ser imposto.** O token só carrega `role`, e cada produto resolve as permissões por `(tenant, role)` (ADR-0021). Um token com os perfis do alvo tem a escrita do alvo em todo produto. Nada no SDK lê `act`, e um produto com SDK antigo aceitaria a escrita sem perceber.
+- **O produto-portal é a maior parte do problema.** A Intranet é MVC com cookie, e os dados dela não passam por uma API que valide JWT: a imposição teria de existir também no portal, e a plataforma não a garante de fora.
+- **A plataforma não sabe quem é "admin do tenant".** `intranet-admin` é perfil do produto, e a autoridade de admin de tenant da ADR-0044 está congelada (ADR-0051).
+
+Na mesma análise apareceu um defeito: o detalhe do usuário (`GET /api/v1/tenants/{id}/users/{userId}`, issue #26) calculava o acesso efetivo só com os perfis **atribuídos** e deixava de fora o perfil implícito do tenant (ADR-0056), que o token leva. A tela mostrava menos do que a pessoa tinha.
+
+Alternativas avaliadas:
+
+- **Representação por token exchange**, com as sete regras da #6. Resolve também o que é pessoal do alvo, que não foi pedido. Exige autoridade nova no SecureGate, imposição de só leitura no SDK e em cada portal, e uma bateria de mutação do porte das ADRs congeladas pela ADR-0051 por custo sem retorno. Descartada.
+- **Tela de diagnóstico só com as permissões efetivas.** Já existe (#26), mas responde "o que ele pode", não "o que ele vê": o menu e as páginas são dado do portal. Insuficiente sozinha.
+- **Pré-visualização genérica no SDK** (`Secco.SDK.RelyingParty` montando o principal do alvo). Há um consumidor só, e cada portal decide o que é efeito colateral num `GET`. Adiada até haver um segundo portal.
+
+### Decisão
+
+- **A plataforma não emite token de representação.** Nenhum token com o `sub` de uma pessoa e o `act` de outra. Representação de verdade passa a exigir ADR nova, que precisa resolver antes como impor só leitura em produto que só enxerga `role`.
+- **O "acessar como" é pré-visualização por perfis, feita no produto-portal.** A identidade continua sendo a de quem pré-visualiza, e os perfis do alvo servem só para avaliar a autorização do que é renderizado.
+- **Dado da plataforma:** o detalhe do usuário ganha `effectiveRoles`, os perfis que o token de pessoa leva no tenant da rota (atribuídos mais o implícito, para conta dona e membro ativo). Ele sai do **mesmo ponto** que monta os papéis do token (`IUserDirectory.GetRolesInTenantAsync`), para que o detalhe e o token não divirjam. `effectivePermissions` passa a ser calculado sobre eles, o que corrige o defeito. `roles` continua sendo só o que se atribui e remove.
+
+#### Regras para o produto-portal que implementar a pré-visualização
+
+1. **Autoridade no servidor.** Só quem administra os perfis do tenant no portal (na Intranet, o `intranet-admin`, pela ADR-0008 dela). Quem já pode atribuir a si qualquer perfil não ganha alcance com a pré-visualização, que só antecipa o que a atribuição daria. Por isso dispensa a regra "nunca representar privilégio igual ou maior" da #6.
+2. **Mesmo tenant.** O alvo é lido pelo detalhe do usuário no tenant do portal. A plataforma já responde `404` para pessoa de outro tenant.
+3. **O alvo nunca vem do cliente a cada requisição.** Quem é o alvo e quais perfis ele tem ficam no estado da sessão no servidor (ADR-0035, ADR-0046), lidos uma vez no início. Cookie, header ou parâmetro com o alvo seria input externo governando a autorização (ADR-0020).
+4. **Só leitura imposta no servidor.** Toda requisição que não seja `GET`/`HEAD` é recusada durante o modo. `GET` com efeito colateral (marcar como lido, baixar arquivo, exportar) é bloqueado ou tratado explicitamente pelo portal.
+5. **Nenhuma chamada a produto em nome do alvo.** As chamadas aos produtos seguem com o token de quem pré-visualiza. O que depende delas não é fiel, e esse limite é aceito.
+6. **Visível e curto.** Faixa em todas as telas, saída a um clique e expiração por tempo.
+7. **Trilha.** Início e fim viram `AuditEntry` (ator = quem pré-visualiza, recurso = a pessoa). Sem `onBehalfOf`: não há delegação, e a ADR-0053 vale como está.
+
+### Consequências
+
+- **Na plataforma, só acréscimo ao contrato e uma correção.** `effectiveRoles` entra no fim do `UserDetailDto` (`Secco.SecureGate.Client` 0.27.0). `effectivePermissions` passa a incluir as permissões do perfil implícito: quem lia o campo vê mais permissões, que são as que a pessoa de fato tinha.
+- **A coluna `OnBehalfOfId` não nasce.** A chave `onBehalfOf` da ADR-0053 fica reservada para a delegação que uma ADR futura venha a decidir.
+- **O AdminPortal não ganha o recurso.** Ele é o console do operador da instalação (ADR-0051), e o operador é justamente quem a #6 exclui.
+- **Risco assumido (ADR-0020):** durante a pré-visualização, o admin vê conteúdo que os perfis do alvo liberam e que ele próprio talvez não tenha. Fica dentro do tenant, e é alcance que ele já obteria atribuindo o perfil a si. A diferença é que a atribuição deixaria rastro, e por isso a trilha de início e fim é obrigatória.
+- **Fidelidade limitada por desenho.** Sem a regra 5, a pré-visualização mostraria dado de produto com a autorização de outra pessoa. O portal deve sinalizar as áreas que dependem de outro produto.
+- **Pré-visualização de conta desativada ou de vínculo suspenso** mostra o que os perfis dariam, embora a conta não receba token. `status` e `membership` do detalhe dizem isso, e o portal deve exibir.
+
+---
+
 ## ADR-0061: Cifragem de arquivo em repouso — envelope AES-256-GCM em blocos, no `Secco.SDK.EntityFrameworkCore`
 
 **Status:** Aceita

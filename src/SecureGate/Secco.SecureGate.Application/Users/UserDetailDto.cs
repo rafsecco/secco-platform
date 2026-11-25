@@ -6,8 +6,11 @@ namespace Secco.SecureGate.Application.Users;
 /// <param name="TenantId">Tenant.</param>
 /// <param name="Status">Situação (<see cref="UserStatuses"/>).</param>
 /// <param name="LockoutEnd">Fim do bloqueio, só quando <see cref="UserStatuses.LockedOut"/>.</param>
-/// <param name="Roles">Perfis.</param>
-/// <param name="EffectivePermissions">União das permissões dos perfis, pela resolução dos produtos.</param>
+/// <param name="Roles">Perfis atribuídos — o que a gestão atribui e remove.</param>
+/// <param name="EffectivePermissions">
+/// União das permissões dos perfis de <paramref name="EffectiveRoles"/>, pela resolução dos produtos — inclui as do
+/// perfil implícito do tenant (ADR-0056).
+/// </param>
 /// <param name="ExternalLogins">Provedores externos vinculados — só o nome, nunca o identificador.</param>
 /// <param name="TwoFactorEnabled">Segundo fator ativado (entrega D).</param>
 /// <param name="HasPassword">Se a conta já tem senha definida (ADR-0033: nasce sem, até o convite ser aceito).</param>
@@ -31,6 +34,12 @@ namespace Secco.SecureGate.Application.Users;
 /// Vazio para quem é só membro do tenant — é estado do tenant dono.
 /// </param>
 /// <param name="DeactivationOrigin">Quem desativou a conta (<see cref="DeactivationOrigins"/>); <c>None</c> enquanto ativa.</param>
+/// <param name="EffectiveRoles">
+/// Perfis que o token de pessoa leva no tenant da rota: os atribuídos mais o implícito do tenant, para conta dona e
+/// membro ativo (ADR-0056). É o dado da pré-visualização por perfis (ADR-0060). Não diz se a conta PODE receber token:
+/// conta desativada ou vínculo suspenso não recebem nenhum, e isso está em <paramref name="Status"/> e
+/// <paramref name="Membership"/>.
+/// </param>
 /// <remarks>
 /// <paramref name="HasPassword"/>, <paramref name="LocalLoginEnabled"/>, <paramref name="DisplayName"/>
 /// e <paramref name="RoleAssignments"/> entram NO FIM: o record é posicional e consumido pelo
@@ -53,7 +62,8 @@ public sealed record UserDetailDto(
 	string? Membership = null,
 	Guid? OwnerTenantId = null,
 	bool DirectoryManaged = false,
-	string? DeactivationOrigin = null);
+	string? DeactivationOrigin = null,
+	IReadOnlyList<string>? EffectiveRoles = null);
 
 /// <summary>Um perfil do usuário com a origem da atribuição, para exibição (issue #28, ADR-0036).</summary>
 /// <param name="Name">Nome do perfil.</param>

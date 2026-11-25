@@ -1997,3 +1997,20 @@ Duas mutações são equivalentes. O filtro de origem no store é coberto pelo c
 - *Client de plataforma com `X-Tenant-Id` por chamada:* exigiria código no adotante, e o secret sem tenant alcançaria qualquer tenant pelo cabeçalho. O de produto contém o secret no tenant.
 
 **Riscos assumidos:** a leitura da caixa in-app pelo `userId` que o chamador informa continua no modelo "chamador confiável" (pendência já registrada). Com o SecureGate fora do ar, o NotificationHub vale do cache e depois falha fechado, como o LogStream.
+
+## "Acessar como" (2026-11-25, issue #6, ADR-0060)
+
+**A pergunta.** O `intranet-admin` quer ver a aplicação como um usuário dele vê, para validar os perfis que cria e dar suporte. A #6 desenhou isso como representação (token com o `sub` do alvo e `act` de quem representa). Vale construir assim?
+
+**O que decidiu:** o caso do Moodle separou dois recursos com nomes parecidos, o "Mudar papel para…" (ver como um papel veria) e o "Acessar como" (virar a pessoa). O dono do produto quer o primeiro: o que os perfis do Fulano liberam, sem o que é pessoal dele (decisão do usuário).
+
+**Escolha:** pré-visualização por perfis feita no produto-portal, com a identidade de quem pré-visualiza. A plataforma só entrega os perfis que o token do alvo levaria (`effectiveRoles`), e nenhum token de representação existe. Descartados:
+
+- *Representação por token exchange (ADR-0031):* com o token só carregando `role` (ADR-0021), o token do alvo tem a escrita do alvo em todo produto. Nada no SDK lê `act`, produto com SDK antigo aceitaria a escrita, e a Intranet (MVC com cookie) teria de impor sozinha. Resolveria também o dado pessoal do alvo, que não foi pedido.
+- *Só a tela de permissões efetivas (#26):* responde "o que ele pode", não "o que ele vê". Menu e páginas são dado do portal.
+- *Pré-visualização genérica no `Secco.SDK.RelyingParty`:* um consumidor só, e o que é efeito colateral num `GET` é decisão de cada portal. Adiada até um segundo portal.
+- *Regra "nunca pré-visualizar privilégio igual ou maior" da #6:* não se aplica. Quem administra os perfis já pode atribuir a si qualquer um, então a pré-visualização não aumenta o alcance dele. A trilha de início e fim cobre o rastro que a atribuição deixaria.
+
+**Achado de passagem:** o detalhe do usuário calculava o acesso efetivo só com os perfis atribuídos e ignorava o implícito do tenant (ADR-0056). Corrigido fazendo o detalhe usar o mesmo ponto que monta os papéis do token.
+
+**Riscos assumidos:** durante a pré-visualização o admin vê o que os perfis do alvo liberam e ele talvez não tenha, dentro do mesmo tenant. Áreas que dependem de chamada a outro produto não são fiéis, porque a chamada segue com o token de quem pré-visualiza.

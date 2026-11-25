@@ -7,6 +7,12 @@ namespace Secco.SecureGate.Application.Users;
 /// Detalha um usuário com o acesso efetivo. As permissões saem da mesma resolução que os produtos
 /// consultam, perfil a perfil — a tela mostra o que vale, não uma segunda interpretação.
 /// </summary>
+/// <remarks>
+/// Os perfis efetivos saem de <see cref="IUserDirectory.GetRolesInTenantAsync"/>, o MESMO ponto que monta os
+/// papéis do token de pessoa — e não das atribuições. Antes, o detalhe usava só as atribuições e deixava de fora o
+/// perfil implícito do tenant (ADR-0056): a tela mostrava menos do que a pessoa tinha, e a pré-visualização da
+/// ADR-0060 herdaria o erro.
+/// </remarks>
 public sealed class GetUserHandler(IUserDirectory userDirectory, GetRolePermissionsHandler permissions)
 {
 	/// <summary>Executa o caso de uso.</summary>
@@ -22,9 +28,10 @@ public sealed class GetUserHandler(IUserDirectory userDirectory, GetRolePermissi
 			return SecureGateErrors.Users.NotFound;
 		}
 
+		var effectiveRoles = await userDirectory.GetRolesInTenantAsync(userId, tenantId, cancellationToken).ConfigureAwait(false);
 		var effective = new SortedSet<string>(StringComparer.Ordinal);
 
-		foreach (var role in account.Roles)
+		foreach (var role in effectiveRoles)
 		{
 			var granted = await permissions.HandleAsync(tenantId, role, cancellationToken).ConfigureAwait(false);
 
@@ -55,6 +62,7 @@ public sealed class GetUserHandler(IUserDirectory userDirectory, GetRolePermissi
 			account.Membership,
 			account.OwnerTenantId,
 			account.DirectoryManaged,
-			DeactivationOrigins.From(account.DeactivationOrigin));
+			DeactivationOrigins.From(account.DeactivationOrigin),
+			effectiveRoles);
 	}
 }

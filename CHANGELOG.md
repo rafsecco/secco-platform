@@ -12,6 +12,14 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## Não publicado
 
+### SecureGate (serviço) e `Secco.SecureGate.Client` — perfis efetivos no detalhe do usuário (ADR-0060)
+
+O serviço corrige um cálculo e o contrato só ganha um campo. O client está na seção abaixo (0.27.0).
+
+- **Corrigido:** `effectivePermissions` do detalhe do usuário (`GET /api/v1/tenants/{id}/users/{userId}`) ignorava o perfil implícito do tenant (ADR-0056) e mostrava menos permissões do que a pessoa tinha. Agora sai dos mesmos perfis que o token leva. Quem lê o campo (AdminPortal, `secco-intranet`) passa a ver as permissões do `tenant-member`.
+- **Adicionado:** `effectiveRoles`, os perfis que o token de pessoa leva no tenant da rota: os atribuídos mais o implícito, para conta dona e membro ativo. É o dado da pré-visualização por perfis da ADR-0060. `roles` continua sendo só o que se atribui e remove.
+- **Sem migration e sem mudança de configuração.**
+
 ### Imagens 0.2.0 — NotificationHub (serviço) e SecureGate (serviço): NotificationHub lê tenants e permissões do SecureGate — ação necessária para quem configurava o NotificationHub à mão
 
 O NotificationHub passa a resolver o catálogo de tenants e as permissões pelo SecureGate, como o LogStream (ADR-0005/0021). Antes ele só lia da própria configuração, e por isso um sistema consumidor (a Intranet) não conseguia notificar: o perfil do client dele no SecureGate não valia ali.
@@ -669,6 +677,10 @@ Patch **sem mudança funcional**: o diff de `src/LogStream/Secco.LogStream.Clien
 | 0.1.0 | 2026-07-12 |
 
 ### Secco.SecureGate.Client
+
+#### 0.27.0 — não publicado
+
+Perfis efetivos no detalhe do usuário (ADR-0060). Só acréscimo: `UserDetailDto.EffectiveRoles`, os perfis que o token da pessoa leva no tenant consultado, base da pré-visualização por perfis do produto-portal. `EffectivePermissions` passa a incluir as permissões do perfil implícito do tenant, que antes faltavam.
 
 #### 0.26.0 — 2026-11-18
 
