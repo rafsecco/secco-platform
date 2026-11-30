@@ -71,6 +71,15 @@ section h2 { font-size: 1.125rem; border-bottom: 1px solid #e5e7eb; padding-bott
     display: block; width: 100%; margin-top: .25rem; padding: .5rem .625rem;
     border: 1px solid #d1d5db; border-radius: 6px; font: inherit; background: #fff; color: inherit;
 }
+/* A regra acima faria do checkbox um bloco de largura total, centralizado ACIMA do texto: na lista de
+   permissões não dava para saber a qual linha cada caixa pertencia. Caixa e texto ficam na mesma linha,
+   e o texto longo quebra com recuo pendente, alinhado depois da caixa. */
+.form-card input[type="checkbox"], .form-card input[type="radio"] {
+    display: inline-block; width: 1rem; height: 1rem; margin: 0 .5rem 0 0; padding: 0; vertical-align: -.15em;
+}
+.form-card label:has(> input[type="checkbox"]), .form-card label:has(> input[type="radio"]) {
+    padding-left: 1.5rem; text-indent: -1.5rem; font-weight: 400; margin-bottom: .5rem; cursor: pointer;
+}
 .form-card button {
     padding: .5rem 1rem; font-weight: 600; color: #fff; background: #2563eb;
     border: 0; border-radius: 6px; cursor: pointer;
