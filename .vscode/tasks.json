@@ -85,6 +85,39 @@
 			"problemMatcher": []
 		},
 
+		// --- Migrate (ADR-0038/0039) ------------------------------------------
+		{
+			// Pelo F5 o produto sobe sem o verbo `migrate`, então o catálogo de permissões (ADR-0039)
+			// nunca chega ao SecureGate e a edição de perfil no AdminPortal fica sem o que oferecer
+			// ("Nenhum produto publicou o catálogo de permissões"). Esta task faz o que o deploy faz:
+			// migrations do LogStream, seed de referência e publicação do catálogo. Exige o SecureGate
+			// no ar (config "SecureGate API (self-issued, RS256) :4001"), e as variáveis são as da
+			// config federada do launch.json — o client secco-dev-console tem permissions:logstream.
+			"label": "migrate: LogStream (federado ao SecureGate)",
+			"detail": "Migrations + seed de referência + catálogo de permissões do LogStream no SecureGate :4001",
+			"type": "process",
+			"command": "dotnet",
+			"args": ["bin/Debug/net10.0/Secco.LogStream.Api.dll", "migrate"],
+			"dependsOn": "build: LogStream.Api",
+			"options": {
+				"cwd": "${workspaceFolder}/src/LogStream/Secco.LogStream.Api",
+				"env": {
+					"ASPNETCORE_ENVIRONMENT": "Development",
+					"Secco__Authentication__Authority": "https://localhost:4001",
+					"Secco__Authentication__RequireHttpsMetadata": "false",
+					// UM ESPAÇO, como no launch.json: vazio no Windows apaga a variável e o valor do
+					// appsettings.Development.json voltaria, derrubando o validador de autenticação.
+					"Secco__Authentication__DevelopmentSigningKey": " ",
+					"Secco__Authentication__Issuer": " ",
+					"Secco__SecureGate__BaseUrl": "https://localhost:4001",
+					"Secco__SecureGate__ClientId": "secco-dev-console",
+					"Secco__SecureGate__ClientSecret": "secco-dev-console-secret-32-chars-min!",
+					"Secco__SecureGate__Product": "logstream"
+				}
+			},
+			"problemMatcher": []
+		},
+
 		// --- Testes ----------------------------------------------------------
 		{
 			"label": "test: solution",
