@@ -70,6 +70,20 @@ public sealed class TwoFactorModel(
 	/// <summary>Mensagem de erro do formulário.</summary>
 	public string? ErrorMessage { get; private set; }
 
+	/// <summary>
+	/// Destino depois do cadastro. O <c>/connect/authorize</c> desvia o operador sem segundo fator para cá com o
+	/// próprio endereço aqui; sem devolvê-lo, o login terminava em <c>/conta</c> e a autorização se perdia.
+	/// </summary>
+	[BindProperty(SupportsGet = true)]
+	public string? ReturnUrl { get; set; }
+
+	/// <summary>
+	/// <see cref="ReturnUrl"/> quando é local, senão nulo. É a única forma usada pela página: URL absoluta ou
+	/// relativa ao protocolo (<c>//host</c>) viraria redirecionamento aberto (ADR-0020).
+	/// </summary>
+	public string? LocalReturnUrl =>
+		!string.IsNullOrEmpty(ReturnUrl) && Url.IsLocalUrl(ReturnUrl) ? ReturnUrl : null;
+
 	/// <summary>Código digitado na confirmação.</summary>
 	public sealed class InputModel
 	{

@@ -18,7 +18,7 @@ namespace Secco.SecureGate.Tests.Integration;
 /// o que permite ao AdminPortal não saber de nada, sendo ele apenas relying party (ADR-0023).
 /// </remarks>
 [Collection(SelfIssuedApiCollectionDefinition.Name)]
-public class TwoFactorOperatorTests(SelfIssuedAuthSecureGateApiFactory factory) : IAsyncLifetime
+public partial class TwoFactorOperatorTests(SelfIssuedAuthSecureGateApiFactory factory) : IAsyncLifetime
 {
 	private const string ClientId = "operador-2fa-e2e";
 	private const string RedirectUri = "https://localhost/callback";
@@ -142,6 +142,70 @@ public class TwoFactorOperatorTests(SelfIssuedAuthSecureGateApiFactory factory) 
 		var authorize = await Driver.AuthorizeAsync(browser, Scope);
 
 		authorize.Headers.Location!.ToString().Should().StartWith(RedirectUri);
+	}
+
+	/// <summary>Cadastra o segundo fator pela página, como o navegador faz, e devolve o HTML da confirmação.</summary>
+	private async Task<string> EnrollThroughPageAsync(HttpClient browser, Guid userId, string enrollmentUrl)
+	{
+		var page = await browser.GetAsync(enrollmentUrl);
+		page.StatusCode.Should().Be(HttpStatusCode.OK);
+		var html = await page.Content.ReadAsStringAsync();
+
+		// O formulário leva o destino adiante: sem isto, o POST perde o returnUrl da query
+		var action = WebUtility.HtmlDecode(FormAction().Match(html).Groups[1].Value);
+		var confirmacao = await browser.PostAsync(action, new FormUrlEncodedContent(new Dictionary<string, string>
+		{
+			["__RequestVerificationToken"] = OidcLoginDriver.ExtractAntiforgeryToken(html),
+			["Input.Code"] = TotpCalculator.Compute(await CurrentKeyAsync(userId)),
+		}));
+
+		confirmacao.StatusCode.Should().Be(HttpStatusCode.OK);
+		var resultado = await confirmacao.Content.ReadAsStringAsync();
+		resultado.Should().Contain("o segundo fator está ativado");
+
+		return WebUtility.HtmlDecode(resultado);
+	}
+
+	[System.Text.RegularExpressions.GeneratedRegex("action=\"([^\"]*handler=Confirm[^\"]*)\"")]
+	private static partial System.Text.RegularExpressions.Regex FormAction();
+
+	[Fact]
+	public async Task Operador_Sem2Fa_CadastraPeloDesvio_EVoltaParaAAutorizacao()
+	{
+		var (userId, email) = await OperatorAsync();
+		using var browser = await SignedInBrowserAsync(email);
+
+		var desvio = (await Driver.AuthorizeAsync(browser, Scope)).Headers.Location!.ToString();
+		var destino = Uri.UnescapeDataString(desvio[(desvio.IndexOf("returnUrl=", StringComparison.Ordinal) + "returnUrl=".Length)..]);
+
+		var confirmacao = await EnrollThroughPageAsync(browser, userId, desvio);
+
+		// O link de continuar é a própria autorização que desviou, e não /conta
+		confirmacao.Should().Contain($"href=\"{destino}\"");
+		confirmacao.Should().NotContain("href=\"/conta\"");
+
+		// Seguindo o link, a autorização agora entrega o código ao relying party
+		var authorize = await browser.GetAsync(destino);
+
+		authorize.StatusCode.Should().Be(HttpStatusCode.Redirect);
+		authorize.Headers.Location!.ToString().Should().StartWith(RedirectUri);
+	}
+
+	[Theory]
+	[InlineData("https://evil.example/roubo")]
+	[InlineData("//evil.example/roubo")]
+	[InlineData("/\\evil.example/roubo")]
+	public async Task Cadastro_ReturnUrlNaoLocal_Ignorado(string returnUrl)
+	{
+		var (userId, email) = await OperatorAsync();
+		using var browser = await SignedInBrowserAsync(email);
+
+		var confirmacao = await EnrollThroughPageAsync(
+			browser, userId, "/conta/dois-fatores?returnUrl=" + Uri.EscapeDataString(returnUrl));
+
+		// Nem no link de continuar nem no formulário: o destino externo não sai da página
+		confirmacao.Should().NotContain("evil.example");
+		confirmacao.Should().Contain("href=\"/conta\"");
 	}
 
 	[Fact]

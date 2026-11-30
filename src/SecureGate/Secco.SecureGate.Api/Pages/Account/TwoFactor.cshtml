@@ -20,7 +20,16 @@
             <li><code>@code</code></li>
         }
     </ul>
-    <p class="back"><a href="/conta">Voltar</a></p>
+    @if (Model.LocalReturnUrl is { } continuar)
+    {
+        @* Volta à autorização que desviou para o cadastro: os códigos só aparecem nesta resposta,
+           então a página não redireciona sozinha — quem lê os códigos decide quando seguir. *@
+        <p class="back"><a href="@continuar">Anotei os códigos, continuar</a></p>
+    }
+    else
+    {
+        <p class="back"><a href="/conta">Voltar</a></p>
+    }
 }
 else if (Model.Enabled)
 {
@@ -41,7 +50,7 @@ else if (Model.Enabled)
     {
         <div class="error" role="alert">@Model.ErrorMessage</div>
     }
-    <p class="back"><a href="/conta">Voltar</a></p>
+    <p class="back"><a href="@(Model.LocalReturnUrl ?? "/conta")">@(Model.LocalReturnUrl is null ? "Voltar" : "Continuar")</a></p>
 }
 else
 {
@@ -54,7 +63,7 @@ else
         <p class="sub">Ou digite a chave: <code>@Model.FormattedKey</code></p>
     }
 
-    <form method="post" asp-page-handler="Confirm" novalidate>
+    <form method="post" asp-page-handler="Confirm" asp-route-returnUrl="@Model.LocalReturnUrl" novalidate>
         <label asp-for="Input.Code">Código do aplicativo</label>
         <input asp-for="Input.Code" autocomplete="one-time-code" inputmode="numeric" autofocus />
         <span class="field-error" asp-validation-for="Input.Code"></span>

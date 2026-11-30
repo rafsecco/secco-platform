@@ -12,6 +12,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## Não publicado
 
+### SecureGate (serviço) — cadastro do segundo fator volta ao login
+
+- **Corrigido:** o operador sem segundo fator é desviado pelo `/connect/authorize` para `/conta/dois-fatores?returnUrl=…`, mas a página ignorava o `returnUrl`. Depois do cadastro, o login terminava em `/conta` e a autorização se perdia. A página agora carrega o destino no formulário e, depois de mostrar os códigos de recuperação, oferece "continuar" de volta à autorização. Só URL local é aceita (`Url.IsLocalUrl`); destino externo é ignorado.
+
 ### SecureGate (serviço) e `Secco.SecureGate.Client` — perfis efetivos no detalhe do usuário (ADR-0060)
 
 O serviço corrige um cálculo e o contrato só ganha um campo. O client está na seção abaixo (0.27.0).
