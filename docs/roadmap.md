@@ -203,7 +203,7 @@
   - **Decisão:** a plataforma não emite token de representação (`sub` do alvo com `act`). "Somente leitura" não tem onde ser imposto com o token só carregando `role` (ADR-0021). A pré-visualização é do produto-portal, com sete regras normativas na ADR (autoridade e alvo no servidor, só `GET`/`HEAD`, nenhuma chamada a produto em nome do alvo, faixa, expiração, trilha de início e fim).
   - **Contrato:** o detalhe do usuário ganha `effectiveRoles`, saído do mesmo ponto que monta os papéis do token, só como acréscimo.
   - **Defeito corrigido:** `effectivePermissions` ignorava o perfil implícito do tenant (ADR-0056) e mostrava menos do que a pessoa tinha, no AdminPortal e na Intranet.
-  - **Fica de fora:** o modo de pré-visualização no `secco-intranet` (sessão própria). A coluna `OnBehalfOfId` não nasce. `Secco.SecureGate.Client` 0.27.0 a publicar.
+  - **Fica de fora:** o modo de pré-visualização no `secco-intranet` (sessão própria). A coluna `OnBehalfOfId` não nasce. Publicado `Secco.SecureGate.Client` 0.27.0.
 - [x] **Imagens Docker no GHCR** (**ADR-0062**, 2026-11-26, pedido do `secco-intranet`):
   - **O problema:** a esteira do adotante precisava compilar o monorepo e ficava presa à estrutura interna dele.
   - **Entrega:** imagens públicas `secco-securegate`, `secco-logstream`, `secco-notificationhub` e `secco-adminportal`.

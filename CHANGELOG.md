@@ -18,7 +18,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ### SecureGate (serviço) e `Secco.SecureGate.Client` — perfis efetivos no detalhe do usuário (ADR-0060)
 
-O serviço corrige um cálculo e o contrato só ganha um campo. O client está na seção abaixo (0.27.0).
+O serviço corrige um cálculo e o contrato só ganha um campo. O client saiu na 0.27.0 (seção do pacote, abaixo).
 
 - **Corrigido:** `effectivePermissions` do detalhe do usuário (`GET /api/v1/tenants/{id}/users/{userId}`) ignorava o perfil implícito do tenant (ADR-0056) e mostrava menos permissões do que a pessoa tinha. Agora sai dos mesmos perfis que o token leva. Quem lê o campo (AdminPortal, `secco-intranet`) passa a ver as permissões do `tenant-member`.
 - **Adicionado:** `effectiveRoles`, os perfis que o token de pessoa leva no tenant da rota: os atribuídos mais o implícito, para conta dona e membro ativo. É o dado da pré-visualização por perfis da ADR-0060. `roles` continua sendo só o que se atribui e remove.
@@ -401,6 +401,10 @@ Patch **sem mudança funcional**: o conteúdo é idêntico à 0.3.2 (o diff entr
 
 ### Secco.SDK.AspNetCore
 
+#### 0.11.1 — 2026-12-03
+
+Patch **sem mudança funcional**: o diff desde a 0.11.0 é vazio. Existe pela cadeia do MinVer (ADR-0011): o `Secco.SecureGate.Client` 0.27.0 sai deste commit e o referencia por `ProjectReference`.
+
 #### 0.11.0 — 2026-11-26
 
 Verbo `healthcheck`, proxy reverso e Hangfire sem preparar o schema (ADR-0062). Só acréscimo: quem não chama as extensões novas não vê diferença, e `AddSeccoPlatform()` só registra o proxy, que vem desligado.
@@ -686,7 +690,7 @@ Patch **sem mudança funcional**: o diff de `src/LogStream/Secco.LogStream.Clien
 
 ### Secco.SecureGate.Client
 
-#### 0.27.0 — não publicado
+#### 0.27.0 — 2026-12-03
 
 Perfis efetivos no detalhe do usuário (ADR-0060). Só acréscimo: `UserDetailDto.EffectiveRoles`, os perfis que o token da pessoa leva no tenant consultado, base da pré-visualização por perfis do produto-portal. `EffectivePermissions` passa a incluir as permissões do perfil implícito do tenant, que antes faltavam.
 
@@ -916,6 +920,10 @@ Primeira publicação (issue #38, ADR-0046). Custódia do token da pessoa para r
 - **AdminPortal migrado:** o cofre e a renovação próprios saíram. Sessões abertas antes da troca caem uma vez (a claim e a chave do cofre mudaram).
 
 ### Secco.SDK.ClientCredentials
+
+#### 0.1.24 — 2026-12-03
+
+Patch **sem mudança funcional**: o diff desde a 0.1.23 é vazio. Existe pela cadeia do MinVer (ADR-0011): o `Secco.SecureGate.Client` 0.27.0 sai deste commit e o referencia por `ProjectReference`.
 
 #### 0.1.23 — 2026-11-18
 
