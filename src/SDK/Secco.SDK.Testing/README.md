@@ -35,6 +35,13 @@ Nos testes: `factory.CreateToken(factory.TenantAlfa)` para token com tenant e ro
 
 ## Instância de SQL Server
 
-Por padrão cada suíte sobe o **próprio container** (o CI segue hermético). Definindo `SECCO_TEST_SQLSERVER` com a connection string de um servidor existente, a base usa aquela instância e não sobe container — o caminho para máquinas onde N containers saturam o Docker. Nesse modo, os databases criados são derrubados no encerramento, best-effort.
+Por padrão, sobe **um container de SQL Server por processo de teste** (ADR-0063). A primeira factory que inicializa sobe o container, e as seguintes do mesmo processo o reusam. Num projeto de teste com dezenas de classes, sobe um SQL Server só, e não um por classe. Nada é compartilhado entre processos nem entre rodadas: o Resource Reaper (Ryuk) do Testcontainers remove o container no fim do processo.
 
-O `docker compose up -d` da raiz do monorepo serve como essa instância.
+Com `SECCO_TEST_SQLSERVER` definida com a connection string de um servidor existente, a base usa aquela instância e não sobe container. O `docker compose up -d` da raiz do monorepo serve como essa instância.
+
+Nos dois modos, cada factory recebe os próprios databases, com um sufixo aleatório no nome, e os derruba ao encerrar, best-effort.
+
+**Para quem escreve teste:** o servidor é dividido entre as classes do processo. Por isso:
+
+- objeto de servidor (login, credential) leva sufixo aleatório no nome, nunca nome fixo;
+- configuração do servidor inteiro (`sp_configure`) não se altera em teste.

@@ -158,4 +158,95 @@ public class SeccoSqlServerInstanceTests
 
 		connectionString.Should().Contain($"secco_alfa_{instance.Suffix}");
 	}
+
+	[Fact]
+	public async Task StartAsync_DuasInstanciasNoMesmoServidor_DividemOServidorEIsolamPorSufixo()
+	{
+		var starts = 0;
+		var shared = new SeccoSharedSqlServer(() =>
+		{
+			Interlocked.Increment(ref starts);
+			return Task.FromResult(UnreachableConnectionString);
+		});
+		var first = new SeccoSqlServerInstance(externalConnectionString: null, shared);
+		var second = new SeccoSqlServerInstance(externalConnectionString: null, shared);
+
+		await first.StartAsync();
+		await second.StartAsync();
+
+		second.GetServerConnectionString().Should().Be(first.GetServerConnectionString());
+		starts.Should().Be(1);
+		second.Suffix.Should().NotBe(first.Suffix);
+		second.ResolveDatabaseName("secco_alfa").Should().NotBe(first.ResolveDatabaseName("secco_alfa"));
+	}
+
+	[Fact]
+	public async Task StartAsync_ComConnectionStringExterna_NaoTocaOServidorCompartilhado()
+	{
+		var starts = 0;
+		var shared = new SeccoSharedSqlServer(() =>
+		{
+			Interlocked.Increment(ref starts);
+			return Task.FromResult(UnreachableConnectionString);
+		});
+		var instance = new SeccoSqlServerInstance(ExternalConnectionString, shared);
+
+		await instance.StartAsync();
+
+		starts.Should().Be(0);
+		instance.GetServerConnectionString().Should().Be(ExternalConnectionString);
+	}
+
+	[Fact]
+	public async Task StartAsync_FalhaNaSubidaCompartilhada_PropagaParaCadaInstancia()
+	{
+		var starts = 0;
+		var shared = new SeccoSharedSqlServer(() =>
+		{
+			Interlocked.Increment(ref starts);
+			throw new InvalidOperationException("docker indisponível");
+		});
+		var first = new SeccoSqlServerInstance(externalConnectionString: null, shared);
+		var second = new SeccoSqlServerInstance(externalConnectionString: null, shared);
+
+		var firstStart = first.StartAsync;
+		var secondStart = second.StartAsync;
+
+		await firstStart.Should().ThrowAsync<InvalidOperationException>().WithMessage("*docker*");
+		await secondStart.Should().ThrowAsync<InvalidOperationException>().WithMessage("*docker*");
+		starts.Should().Be(1);
+	}
+
+	[Fact]
+	public async Task DisposeAsync_AntesDoStartAsync_NaoLancaENaoSobeOServidor()
+	{
+		var starts = 0;
+		var shared = new SeccoSharedSqlServer(() =>
+		{
+			Interlocked.Increment(ref starts);
+			return Task.FromResult(UnreachableConnectionString);
+		});
+		var instance = new SeccoSqlServerInstance(externalConnectionString: null, shared);
+
+		var act = async () => await instance.DisposeAsync();
+
+		await act.Should().NotThrowAsync();
+		starts.Should().Be(0);
+	}
+
+	[Fact]
+	public async Task DisposeAsync_NoModoCompartilhadoComServidorInalcancavel_ENoMaximoBestEffort()
+	{
+		var shared = new SeccoSharedSqlServer(() => Task.FromResult(UnreachableConnectionString));
+		var instance = new SeccoSqlServerInstance(externalConnectionString: null, shared);
+		await instance.StartAsync();
+		instance.ResolveDatabaseName("secco_alfa");
+
+		var act = async () => await instance.DisposeAsync();
+
+		await act.Should().NotThrowAsync();
+	}
+
+	private const string UnreachableConnectionString =
+		"Server=127.0.0.1,1;User Id=sa;Password=irrelevante;TrustServerCertificate=true;Connect Timeout=1;ConnectRetryCount=0";
 }

@@ -250,6 +250,10 @@ Não é pacote: muda o serviço SecureGate (imagem/binário). Nenhum contrato HT
 
 ### Secco.SharedKernel
 
+#### 0.7.16 — 2026-12-03
+
+Patch **sem mudança funcional**: o diff desde a 0.7.15 é vazio. Existe pela cadeia do MinVer (ADR-0011): o `Secco.SDK.Testing` 0.2.0 sai deste commit e o referencia por `ProjectReference`.
+
 #### 0.7.15 — 2026-11-26
 
 Patch **sem mudança funcional**: o diff desde a 0.7.14 é vazio. Existe pela cadeia do MinVer (ADR-0011): o `Secco.SDK.AspNetCore` 0.11.0 sai deste commit e o referencia por `ProjectReference`.
@@ -1034,6 +1038,16 @@ Primeira publicação. Entrega o `AddLogStream()` que a ADR-0008 prometia em 202
 - Log sem tenant vai para `Secco:LogStream:PlatformTenantId` quando configurado; sem ele, é descartado com contador — o LogStream é database-per-tenant e sem tenant não há destino (ADR-0005).
 
 ### Secco.SDK.Testing
+
+#### 0.2.0 — 2026-12-03
+
+Um SQL Server por processo de teste (ADR-0063).
+
+- **Mudado:** a base sobe **um container de SQL Server por processo de teste**, em vez de um por factory. Com `IClassFixture`, isso era um por classe, e o número de servidores vivos crescia com os núcleos da máquina. Num Docker de ~10 GB, a suíte do `secco-intranet` (82 classes) entrava em colapso ([issue #55](https://github.com/rafsecco/secco-platform/issues/55)). A primeira factory sobe o container e as seguintes do mesmo processo o reusam. As tentativas de subida continuam três; se elas falharem, a falha vale para todas as factories do processo.
+- **Mudado:** cada factory derruba os próprios databases ao encerrar, também sem `SECCO_TEST_SQLSERVER`. Antes isso só acontecia no modo externo, porque o container ia embora junto com a factory.
+- **Sem mudança de API pública.** `SECCO_TEST_SQLSERVER` continua com precedência.
+- **Ação para quem escreve teste:** objeto de servidor (login, credential) precisa de sufixo aleatório no nome, porque o servidor agora é dividido entre as classes. Configuração do servidor inteiro (`sp_configure`) não se altera em teste.
+- **Para quem limitou o paralelismo** por causa do número de containers (ADR-0017 do `secco-intranet`): o limite pode sair.
 
 #### 0.1.1 — 2026-10-11
 

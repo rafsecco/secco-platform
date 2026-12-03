@@ -4,7 +4,7 @@
 > Nenhum código deve contradizer uma ADR com status **Aceita**.
 > Para mudar uma decisão, cria-se uma nova ADR que **substitui** a anterior — ADRs nunca são editadas retroativamente nem apagadas.
 
-**Última atualização:** 2026-11-01 (ADR-0058 aceita)
+**Última atualização:** 2026-12-03 (ADR-0063 aceita)
 **Produtos cobertos:** Secco.SecureGate, Secco.LogStream, Secco.NotificationHub, Secco.Configuration, Secco.FeatureFlags, Secco.Audit, Secco.AdminPortal, Secco.SharedKernel, Secco.SDK, Secco.Templates
 
 ---
@@ -2606,6 +2606,56 @@ Actions e imagens de terceiros ficam fixadas por SHA ou digest. O build não rec
   - publicar imagem cujo contrato não tenha client publicado;
   - embarcar `appsettings.Development.json` ou qualquer segredo na imagem;
   - ligar o proxy reverso sem rede conhecida.
+
+---
+
+## ADR-0063: Um SQL Server por processo de teste no `Secco.SDK.Testing`
+
+**Status:** Aceita
+**Data:** 2026-12-03
+
+Emenda a ADR-0027 no ponto "instância isolada por suíte é o padrão". O resto da ADR-0027 continua valendo.
+
+### Contexto
+
+A `SeccoApiFactory<TProgram>` sobe um container de SQL Server por instância de factory. Como a factory é `IClassFixture`, isso dá um container por classe de teste, e o xUnit roda uma classe por núcleo. O número de SQL Servers vivos ao mesmo tempo passa a depender dos núcleos da máquina, não da capacidade do Docker.
+
+O `secco-intranet` mediu o efeito ([issue #55](https://github.com/rafsecco/secco-platform/issues/55)). Numa máquina de 12 núcleos, com 82 classes que usam a factory, ficam 12 SQL Servers de ~740 MiB cada vivos ao mesmo tempo, cerca de 9 GB. Com Docker de ~10 GB livres, a suíte colapsa: dezenas de classes falham e o daemon trava. A saída que a ADR-0027 deixou, `SECCO_TEST_SQLSERVER`, é opt-in, e o CI e o `dotnet test` puro continuam com um container por classe. O adotante contornou limitando o paralelismo a 6 classes, mas cada rodada ainda sobe 82 SQL Servers.
+
+O isolamento entre factories já não depende do container. Cada factory põe um sufixo aleatório em todo nome de database, inclusive no modo container. O modo externo já prova o arranjo: várias factories num servidor só, cada uma com os próprios bancos, que ela mesma apaga ao encerrar. Nos testes do monorepo, o que vive no nível do servidor também já tem nome único: os logins de runtime do SecureGate levam sufixo aleatório, e os bancos e logins de provisionamento derivam de tenant novo a cada teste.
+
+A issue pede também que o container só suba sob demanda, no primeiro `GetConnectionStringFor`, para que uma factory sem banco não custe um SQL Server. Isso não entrega o ganho pedido:
+
+- A connection string inclui a porta mapeada, que só existe depois de o container subir.
+- O `ConfigureTestConfiguration` da factory chama `GetConnectionStringFor` sempre, para registrar os tenants. É o caso da factory da intranet, inclusive nas classes que nunca migram.
+- Esse caminho é síncrono: ele roda dentro do `EnsureServer` do `WebApplicationFactory`. Subir o container ali seria bloquear uma thread esperando uma tarefa assíncrona, sob o contexto de sincronização do xUnit.
+- Com um container por processo, a classe sem banco só aguarda um container que já está de pé, então o custo dela já cai para quase zero.
+
+Alternativas avaliadas:
+
+- **Manter o padrão e tornar `SECCO_TEST_SQLSERVER` obrigatório no CI.** Tira do CI a garantia de não depender de nada de fora do processo, e quem roda `dotnet test` localmente segue exposto. Descartada.
+- **Limitar o paralelismo pelo pacote.** Trata o sintoma: continua subindo um container por classe, e o tempo da suíte cresce a cada classe nova. Descartada.
+- **`WithReuse(true)`.** Já descartada pela ADR-0027: o Ryuk não remove container reusado. Segue descartada.
+- **Uma instância para todos os processos de teste.** Os bancos não colidiriam, porque cada factory já põe sufixo nos nomes. O problema é o ciclo de vida. Cada assembly de teste roda num processo próprio, e os processos rodam em paralelo. O Ryuk está preso à sessão de um processo, então removeria o container quando o primeiro processo terminasse, com os outros ainda usando o servidor. A outra forma de compartilhar entre processos, sem o Ryuk, é a reutilização que a ADR-0027 descartou. Uma instância para tudo já existe, sem coordenação nenhuma: é o `SECCO_TEST_SQLSERVER`, que o CI também pode usar apontando para um service container. Na prática, o ganho seria pequeno: o adotante tem um assembly de teste, e o monorepo tem três que sobem banco. Descartada.
+- **Fixture por assembly do xUnit v3.** A plataforma e o adotante estão no xUnit 2.9.3, que não tem esse recurso, e migrar de versão do xUnit não cabe nesta decisão. Descartada por ora; a decisão abaixo não depende dela.
+
+### Decisão
+
+1. **Um SQL Server por processo de teste é o padrão.** O primeiro `InitializeAsync` de uma factory sobe o container; as factories seguintes do mesmo processo aguardam e reusam o mesmo container. A subida mantém as três tentativas de hoje. Se elas se esgotarem, a falha vale para todas as factories do processo, e não se tenta de novo a cada classe.
+2. **Um caminho só para o modo externo e o compartilhado.** A factory recebe um servidor, seja o apontado por `SECCO_TEST_SQLSERVER`, seja o container do processo, e se comporta igual nos dois casos. Cada factory usa o próprio sufixo e, ao encerrar, apaga os databases que pediu, sem que uma falha nessa limpeza derrube a suíte. `SECCO_TEST_SQLSERVER` continua com precedência.
+3. **O container vive enquanto o processo vive.** No fim, quem o remove é o Ryuk. Um handler de `ProcessExit` tenta pará-lo antes, para o caso de o Ryuk estar desligado (`TESTCONTAINERS_RYUK_DISABLED`), sem garantia de conseguir.
+4. **O container não sobe sob demanda.** Ele continua subindo no `InitializeAsync`, pelos motivos do contexto.
+5. **Não há opção para voltar ao container por factory.** Nenhum teste do monorepo precisa de isolamento no nível do servidor. Se um dia precisar, a opção entra por nova ADR, com o caso concreto.
+6. **A superfície pública não muda.** A lógica continua no `SeccoSqlServerInstance`, `internal`. A mudança de comportamento sai como versão menor do `Secco.SDK.Testing` (0.2.0), com nota no CHANGELOG.
+
+### Consequências
+
+- **Mais fácil:** o número de SQL Servers deixa de crescer com classes e núcleos. Sobe um por processo de teste; `dotnet test` na solution sobe um por assembly de teste. O adotante pode tirar o limite de paralelismo da ADR-0017 dele.
+- **O isolamento entre processos é mantido:** nada é compartilhado entre processos nem entre rodadas, e o CI não depende de nada de fora.
+- **Uma falha passa a derrubar mais coisa:** se o container cair no meio da rodada, falham todas as classes do processo, não uma só.
+- **Contenção num servidor só:** muitas classes criando database ao mesmo tempo podem esbarrar no lock exclusivo do banco `model` (erro 1807). Isso precisa ser medido na entrega com a solution inteira. Se aparecer, a correção fica no `Secco.SDK.Testing` (nova tentativa ou serialização da criação), nunca nos produtos.
+- **Passa a ser proibido em teste:** criar objeto de servidor com nome fixo, como login, credential ou configuração de `sp_configure`. Nome de objeto de servidor leva sufixo aleatório, como os logins de runtime do SecureGate já fazem. Mexer em configuração do servidor inteiro exige nova ADR.
+- **Com o Ryuk desligado e o processo morto à força,** o container pode sobrar, o que hoje não acontece quando a factory encerra normalmente. É o preço registrado do item 3.
 
 ---
 

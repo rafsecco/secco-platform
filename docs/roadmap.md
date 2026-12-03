@@ -218,6 +218,16 @@
   - **Guia:** [`docs/guia-de-implantacao.md`](guia-de-implantacao.md), com o compose de host único em `deploy/`. É o mesmo arquivo que o CI sobe em Production (job `deploy-example`).
   - **Processo:** tarefas 1–8 por subagentes (Sonnet e Haiku), cada uma revisada pelo diff. Compose, smoke e workflows ficaram com o controlador.
   - **Fica de fora:** sessão do AdminPortal persistente (ADR-0035), Kubernetes e várias réplicas, rotação do certificado sem queda. Publicados `Secco.SDK.AspNetCore` 0.11.0, `Secco.Templates` 0.5.0 e as imagens 0.1.0.
+- [x] **Um SQL Server por processo de teste** (issue [#55](https://github.com/rafsecco/secco-platform/issues/55), **ADR-0063**, 2026-12-03, pedido do `secco-intranet`):
+  - **O problema:** a `SeccoApiFactory` subia um container por factory, ou seja, um por classe de teste. O número de SQL Servers vivos crescia com os núcleos da máquina, e num Docker de ~10 GB a suíte da intranet (82 classes) entrava em colapso.
+  - **Entrega:** o container é do processo. A primeira factory o sobe, as seguintes o reusam, e o Ryuk o remove no fim. O modo externo (`SECCO_TEST_SQLSERVER`) e o compartilhado viraram um caminho só: cada factory isola os bancos pelo sufixo e os derruba ao encerrar. A superfície pública não mudou.
+  - **Fica de fora:** o container sob demanda que a issue também pedia. A factory pede a connection string sempre, para registrar os tenants, e a porta só existe depois de o container subir. Com o container do processo, o ganho já seria quase nulo. Também fica de fora uma instância para todos os processos: o Ryuk removeria o container quando o primeiro processo terminasse.
+  - **Medido** (12 núcleos, Docker de 16,7 GB):
+    - suíte do SecureGate sozinha, antes: 3 min 43 s, com até 12 SQL Servers ao mesmo tempo;
+    - na solution inteira, depois: 3 min 27 s, com 1 SQL Server, dividindo a máquina com as outras suítes;
+    - solution inteira: 2.819 testes verdes em 341 s com o build, no máximo 2 SQL Servers ao mesmo tempo;
+    - nenhum erro 1807 (lock no banco `model`), o risco registrado na ADR.
+  - **Processo:** os testes unitários do núcleo foram feitos por subagente (Sonnet) e revisados. Publicados `Secco.SDK.Testing` 0.2.0 e `Secco.SharedKernel` 0.7.16 (só cadeia do MinVer).
 - [x] **Exportação de listagens em Excel e PDF** (**ADR-0058**, 2026-11-02): pacote novo `Secco.SDK.Documents` com gravadores próprios de `.xlsx` (zip + `XmlWriter`) e PDF tabular (fontes padrão, WinAnsi), sem dependência de terceiros em runtime — o PDFsharp/MigraDoc virou AGPL ou comercial na 6.5.0, e o Open XML SDK segura a planilha em memória (395 MB para 200 mil linhas, medido); memória constante medida (55 MB com 1 milhão de linhas no Excel); nenhuma célula vira fórmula, texto escapado no PDF, limite de linhas, concorrência limitada, temporário 0600 com varredura de restos, nome gerado no servidor; mutação 14 de 14. Primeiro consumidor: `GET /api/v1/audit-entries/export` no LogStream, com `audit-entries:export`, limite por pessoa e trilha síncrona fail-closed antes do envio; `installation-operator` ganhou a permissão (emenda à ADR-0024) e o AdminPortal baixa por `POST` com antiforgery, num client sem retry. Exportação assíncrona fica para ADR própria, junto com o armazenamento de arquivos.
 
 ## Backlog

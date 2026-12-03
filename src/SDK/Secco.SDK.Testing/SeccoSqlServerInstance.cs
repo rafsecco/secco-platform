@@ -1,13 +1,14 @@
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
-using Testcontainers.MsSql;
 
 namespace Secco.SDK.Testing;
 
 /// <summary>
-/// Decide e opera a instância de SQL Server que sustenta uma factory de teste: container
-/// próprio (padrão) ou instância externa apontada por <c>SECCO_TEST_SQLSERVER</c>.
+/// A parte de uma factory de teste no SQL Server: o servidor é o container do processo, compartilhado
+/// por todas as factories (padrão, ADR-0063), ou a instância externa apontada por
+/// <c>SECCO_TEST_SQLSERVER</c>. Nos dois casos a factory é dona só dos databases que pediu: eles levam
+/// o sufixo dela e são derrubados quando ela encerra.
 /// <para>
 /// É <c>internal</c> de propósito (ADR-0027): a superfície pública de um pacote sujeito a
 /// semver (ADR-0009) fica mínima, e esta lógica permanece testável sem Docker.
@@ -15,37 +16,42 @@ namespace Secco.SDK.Testing;
 /// </summary>
 internal sealed partial class SeccoSqlServerInstance : IAsyncDisposable
 {
-	/// <summary>
-	/// Imagem fixada explicitamente: o construtor sem parâmetros do <c>MsSqlBuilder</c> está
-	/// obsoleto e some numa versão futura do Testcontainers. É a mesma imagem que ele usava.
-	/// </summary>
-	private const string DefaultImage = "mcr.microsoft.com/mssql/server:2022-CU14-ubuntu-22.04";
-
-	/// <summary>Variável que aponta para uma instância externa; vazia ou ausente = container próprio.</summary>
+	/// <summary>Variável que aponta para uma instância externa; vazia ou ausente = container do processo.</summary>
 	internal const string ExternalInstanceVariable = "SECCO_TEST_SQLSERVER";
 
 	private readonly string? _externalConnectionString;
-	private MsSqlContainer? _container;
+	private readonly SeccoSharedSqlServer _sharedServer;
 	private readonly HashSet<string> _resolvedDatabases = new(StringComparer.Ordinal);
 	private readonly Lock _sync = new();
 	private readonly string _suffix;
+	private string? _serverConnectionString;
 
 	public SeccoSqlServerInstance()
-		: this(Environment.GetEnvironmentVariable(ExternalInstanceVariable))
+		: this(Environment.GetEnvironmentVariable(ExternalInstanceVariable), SeccoSharedSqlServer.Process)
 	{
 	}
 
 	/// <summary>Construtor para teste: recebe o valor da variável em vez de lê-la do ambiente.</summary>
 	internal SeccoSqlServerInstance(string? externalConnectionString)
+		: this(externalConnectionString, SeccoSharedSqlServer.Process)
 	{
-		// O container é construído só no StartAsync: assim CONSTRUIR uma factory não toca o
-		// Docker, e os testes desta base rodam sem daemon nenhum (ADR-0027).
+	}
+
+	/// <summary>Construtor para teste: recebe também o servidor compartilhado, que pode ser um dublê.</summary>
+	internal SeccoSqlServerInstance(string? externalConnectionString, SeccoSharedSqlServer sharedServer)
+	{
+		ArgumentNullException.ThrowIfNull(sharedServer);
+
+		// Nada sobe aqui, só no StartAsync: assim CONSTRUIR uma factory não toca o Docker, e os
+		// testes desta base rodam sem daemon nenhum (ADR-0027).
 		_externalConnectionString = string.IsNullOrWhiteSpace(externalConnectionString)
 			? null
 			: externalConnectionString;
+		_serverConnectionString = _externalConnectionString;
+		_sharedServer = sharedServer;
 
-		// Sufixo por instância de factory: no modo externo, duas suítes concorrentes
-		// colidiriam no mesmo servidor. Mantido também no modo container por uniformidade.
+		// Sufixo por instância de factory: é ele que isola as factories que dividem um servidor,
+		// seja o container do processo, seja a instância externa (ADR-0063).
 		_suffix = Convert.ToHexString(RandomNumberGenerator.GetBytes(4)).ToLowerInvariant();
 	}
 
@@ -95,8 +101,7 @@ internal sealed partial class SeccoSqlServerInstance : IAsyncDisposable
 	/// <summary>Connection string do servidor (database default), para comandos de DDL.</summary>
 	/// <exception cref="InvalidOperationException">Instância ainda não iniciada.</exception>
 	public string GetServerConnectionString() =>
-		_externalConnectionString
-		?? _container?.GetConnectionString()
+		_serverConnectionString
 		?? throw new InvalidOperationException(
 			"A instância de SQL Server ainda não foi iniciada — chame StartAsync() antes.");
 
@@ -104,11 +109,11 @@ internal sealed partial class SeccoSqlServerInstance : IAsyncDisposable
 	internal const int MaxStartAttempts = 3;
 
 	/// <summary>
-	/// Sobe o container. No modo externo é no-op. Tenta até <see cref="MaxStartAttempts"/> vezes,
-	/// cada uma com um container NOVO: o Resource Reaper (Ryuk) do Testcontainers às vezes some na
-	/// largada quando vários processos de teste sobem containers juntos, e a primeira suíte do
-	/// processo caía inteira com "Could not find resource 'DockerContainer'" — uma nova tentativa
-	/// sobe normalmente, como as suítes seguintes sempre subiram.
+	/// Garante o servidor: no modo externo é no-op; no padrão, aguarda o container do processo, que a
+	/// primeira factory sobe e as seguintes reusam (ADR-0063). A subida tenta até
+	/// <see cref="MaxStartAttempts"/> vezes, cada uma com um container NOVO: o Resource Reaper (Ryuk)
+	/// do Testcontainers às vezes some na largada quando vários processos de teste sobem containers
+	/// juntos, e a falha "Could not find resource 'DockerContainer'" passa numa nova tentativa.
 	/// </summary>
 	public async Task StartAsync()
 	{
@@ -117,19 +122,7 @@ internal sealed partial class SeccoSqlServerInstance : IAsyncDisposable
 			return;
 		}
 
-		await StartWithRetryAsync(
-			async () =>
-			{
-				if (_container is not null)
-				{
-					// Container da tentativa anterior que falhou: descartado, nunca reaproveitado
-					await _container.DisposeAsync();
-				}
-
-				_container = new MsSqlBuilder(DefaultImage).Build();
-				await _container.StartAsync();
-			},
-			MaxStartAttempts);
+		_serverConnectionString = await _sharedServer.GetServerConnectionStringAsync();
 	}
 
 	/// <summary>
@@ -181,19 +174,16 @@ internal sealed partial class SeccoSqlServerInstance : IAsyncDisposable
 	}
 
 	/// <summary>
-	/// No modo container, descarta o container e tudo vai junto. No modo externo, derruba
-	/// best-effort cada database entregue — sem isso o servidor acumularia dezenas por dia.
-	/// Falha de limpeza nunca derruba a suíte.
+	/// Derruba, best-effort, cada database entregue a esta factory, nos dois modos: o servidor é
+	/// dividido, então quem o derruba no fim não é a factory (ADR-0063). Sem isso, o container do
+	/// processo acumularia os bancos de todas as classes até o fim da rodada, e a instância externa,
+	/// dezenas por dia. Falha de limpeza nunca derruba a suíte. O servidor nunca é parado aqui.
 	/// </summary>
 	public async ValueTask DisposeAsync()
 	{
-		if (!UsesExternalInstance)
+		if (_serverConnectionString is null)
 		{
-			if (_container is not null)
-			{
-				await _container.DisposeAsync();
-			}
-
+			// O servidor nunca chegou a existir para esta factory: não há o que derrubar
 			return;
 		}
 
