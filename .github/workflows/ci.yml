@@ -350,3 +350,40 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           echo "$relatorio" >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Imagens com codigo por publicar
+        # O mesmo elo, do lado das imagens (ADR-0062): o client sai com o contrato novo, o adotante
+        # o consome, e o servico que devolve o campo novo so existe na main. Foi o que aconteceu com o
+        # SecureGate.Client 0.27.0: a Intranet ja o usava, e a ultima imagem era a 0.2.0, sem o
+        # effectiveRoles. Conta o que entra nas imagens desde a ultima tag vX.Y.Z: os servicos, o
+        # SharedKernel e o SDK, menos clients NSwag, SDK.Testing e markdown. Tambem so avisa.
+        run: |
+          ultima=$(git tag -l 'v[0-9]*' --sort=-v:refname | head -1)
+          if [ -z "$ultima" ]; then
+            echo "Nenhuma tag de imagem (vX.Y.Z) ainda."
+            exit 0
+          fi
+
+          commits=$(git log --format='%h %s' "$ultima"..HEAD -- src \
+            ':(exclude,glob)src/*/*.Client/**' \
+            ':(exclude)src/SDK/Secco.SDK.Testing' \
+            ':(exclude,glob)src/**/*.md')
+
+          if [ -z "$commits" ]; then
+            echo "### Imagens: nada por publicar desde a $ultima" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          echo "::warning title=Imagens por publicar::$(echo "$commits" | wc -l) commit(s) desde a $ultima entram nas imagens e ainda nao sairam. Ver o resumo do run."
+          echo "Codigo que entra nas imagens e ainda nao saiu (desde a $ultima):"
+          echo "$commits"
+          {
+            echo "### Imagens: ha codigo entregue e NAO publicado desde a $ultima"
+            echo ""
+            echo "Publique a proxima \`vX.Y.Z\` (skill secco-platform-release, secao 6.1) e leve a linha da"
+            echo "tabela de compatibilidade ao CHANGELOG e ao guia de implantacao."
+            echo ""
+            echo '```'
+            echo "$commits"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
