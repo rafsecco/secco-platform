@@ -12,6 +12,14 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## Não publicado
 
+### Imagens 0.3.0 — SecureGate (serviço) com perfis efetivos e volta do segundo fator ao login; AdminPortal
+
+Imagens do contrato do `Secco.SecureGate.Client` 0.27.0. Não há migration nem mudança de configuração: basta trocar a tag das quatro imagens.
+
+- **SecureGate:** o detalhe do usuário traz os perfis efetivos (`effectiveRoles`, e `effectivePermissions` com o perfil implícito do tenant), e o cadastro do segundo fator volta à autorização que desviou para ele. Os detalhes estão nas duas seções abaixo.
+- **AdminPortal:** na lista de permissões, o checkbox fica na mesma linha do texto que ele marca.
+- **Para um sistema consumidor:** quem usa o `Secco.SecureGate.Client` 0.27.0 (a Intranet, no "Acessar como") precisa destas imagens. Com as 0.2.0, `effectiveRoles` volta nulo, e as permissões efetivas ficam sem as do perfil implícito.
+
 ### SecureGate (serviço) — cadastro do segundo fator volta ao login
 
 - **Corrigido:** o operador sem segundo fator é desviado pelo `/connect/authorize` para `/conta/dois-fatores?returnUrl=…`, mas a página ignorava o `returnUrl`. Depois do cadastro, o login terminava em `/conta` e a autorização se perdia. A página agora carrega o destino no formulário e, depois de mostrar os códigos de recuperação, oferece "continuar" de volta à autorização. Só URL local é aceita (`Url.IsLocalUrl`); destino externo é ignorado.
@@ -46,6 +54,7 @@ Os quatro serviços passam a ser distribuídos como imagem pública no GHCR, ver
 |---|---|---|---|
 | 0.1.0 | 0.26.0 | 0.5.0 | 0.6.0 |
 | 0.2.0 | 0.26.0 | 0.5.0 | 0.6.0 |
+| 0.3.0 | 0.27.0 | 0.5.0 | 0.6.0 |
 
 - **Imagens:** `ghcr.io/rafsecco/secco-securegate`, `secco-logstream`, `secco-notificationhub` e `secco-adminportal`.
   - Base `aspnet:10.0` (glibc) para amd64 e arm64.
