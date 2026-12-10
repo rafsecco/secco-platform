@@ -39,19 +39,19 @@ Versões publicadas atuais:
 | `Secco.SharedKernel` | 0.7.17 | `Result<T>`, paginação, entidades base, claims/permissions |
 | `Secco.SDK.AspNetCore` | 0.11.2 | Cross-cutting de runtime (auth, tenancy, correlation, health, resiliência, autorização, OpenAPI, background jobs, cabeçalhos de segurança) |
 | `Secco.SDK.EntityFrameworkCore` | 0.7.0 | `SeccoDbContext`, nomenclatura de banco por convention (ADR-0017), cifragem de segredo em repouso (ADR-0025) e de arquivo em streaming (ADR-0061) |
-| `Secco.SDK.Testing` | 0.2.0 | Base das factories de teste de integração (ADR-0027); marcado `DevelopmentDependency` |
+| `Secco.SDK.Testing` | 0.2.1 | Base das factories de teste de integração (ADR-0027); marcado `DevelopmentDependency` |
 | `Secco.SecureGate.Client` | 0.27.1 | Client do SecureGate + `ITenantCatalog`/`IPermissionResolver` prontos |
-| `Secco.LogStream.Client` | 0.5.0 | Client do LogStream |
+| `Secco.LogStream.Client` | 0.5.1 | Client do LogStream |
 | `Secco.SDK.RelyingParty` | 0.2.2 | Custódia do token da pessoa para relying party on-behalf-of (cofre no servidor, renovação, handler de Bearer) |
 | `Secco.SDK.ClientCredentials` | 0.1.25 | Client credentials OAuth 2 entre produtos; os clients de produto o usam sozinhos |
-| `Secco.SDK.Logging` | 0.2.0 | Sink `ILogger` → LogStream (`AddLogStream()`, ADR-0008) |
+| `Secco.SDK.Logging` | 0.2.1 | Sink `ILogger` → LogStream (`AddLogStream()`, ADR-0008) |
 | `Secco.SDK.Email` | 0.1.0 | Envio de e-mail (`ISeccoEmailSender`, SMTP/SendGrid por configuração, ADR-0033) |
 | `Secco.SDK.Imaging` | 0.2.0 | Tratamento seguro de imagem enviada (`ISeccoImageProcessor`, variantes sem metadados, SkiaSharp atrás de porta interna, ADR-0042) |
 | `Secco.SDK.Documents` | 0.1.0 | Exportação de listagens em Excel e PDF tabular gerada no servidor (`ISeccoDocumentExporter`, gravadores próprios, memória constante, ADR-0058) |
 | `Secco.NotificationHub.Client` | 0.6.0 | Client do NotificationHub |
 | `Secco.Templates` | 0.5.0 | `dotnet new secco-service` |
 
-> **`Secco.SDK.Logging` 0.1.0 não serve mais.** Ela foi empacotada quando o `Secco.LogStream.Client` ainda era 0.2.0 e chama um método que a 0.3.0 renomeou. Com os dois pacotes na versão mais recente, o despacho do lote falha e o dispatcher engole a exceção por design (ADR-0008) — o sintoma é log que não chega, sem nada cair. Use a 0.1.1 ou posterior (a atual é a 0.2.0).
+> **`Secco.SDK.Logging` 0.1.0 não serve mais.** Ela foi empacotada quando o `Secco.LogStream.Client` ainda era 0.2.0 e chama um método que a 0.3.0 renomeou. Com os dois pacotes na versão mais recente, o despacho do lote falha e o dispatcher engole a exceção por design (ADR-0008) — o sintoma é log que não chega, sem nada cair. Use a 0.1.1 ou posterior (a atual é a 0.2.1).
 
 ```bash
 dotnet add package Secco.SDK.AspNetCore

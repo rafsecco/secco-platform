@@ -21,7 +21,7 @@ Imagens do contrato do `Secco.SecureGate.Client` 0.27.0, `Secco.LogStream.Client
 
 | Plataforma (imagens) | `Secco.SecureGate.Client` | `Secco.LogStream.Client` | `Secco.NotificationHub.Client` |
 |---|---|---|---|
-| 0.4.0 | 0.27.1 (mesmo contrato da 0.27.0, com a dependência corrigida) | 0.5.0 | 0.6.0 |
+| 0.4.0 | 0.27.1 (mesmo contrato da 0.27.0, com a dependência corrigida) | 0.5.1 (mesmo contrato da 0.5.0) | 0.6.0 |
 
 ### AdminPortal — clients de produto pela tela (ADR-0037)
 
@@ -41,7 +41,7 @@ Os alertas de 2026-12-10 derrubaram o restore (NU1902/NU1903), porque o build tr
 - O `Microsoft.Bcl.Cryptography` entrou no pin (10.0.16).
 - Os `openapi.json` não mudaram.
 - **O alerta do Identity também cobre o runtime do ASP.NET Core**: as imagens 0.4.0 saem sobre a `aspnet:10.0` corrigida.
-- **Pacotes NuGet:** `Secco.SDK.AspNetCore` 0.11.1, `Secco.SDK.RelyingParty` 0.2.1 e `Secco.SecureGate.Client` 0.27.0 traziam o `Microsoft.Bcl.Cryptography` 10.0.2 vulnerável. Saíram corrigidos na 0.11.2, na 0.2.2 e na 0.27.1 (seções abaixo, em "Publicado").
+- **Pacotes NuGet:** `Secco.SDK.AspNetCore` 0.11.1, `Secco.SDK.RelyingParty` 0.2.1 e `Secco.SecureGate.Client` 0.27.0 traziam o `Microsoft.Bcl.Cryptography` 10.0.2 vulnerável. Saíram corrigidos na 0.11.2, na 0.2.2 e na 0.27.1 (seções abaixo, em "Publicado"). Pelo mesmo caminho, `Secco.SDK.Logging` 0.2.0 e `Secco.SDK.Testing` 0.2.0 também traziam essa dependência e saíram corrigidos na 0.2.1.
 
 ### Imagens 0.3.0 — SecureGate (serviço) com perfis efetivos e volta do segundo fator ao login; AdminPortal
 
@@ -702,6 +702,10 @@ Cifragem de arquivo em repouso (issue #54, ADR-0061). Só acréscimo ao pacote.
 
 ### Secco.LogStream.Client
 
+#### 0.5.1 — 2026-12-10
+
+Patch **sem mudança funcional**: o `openapi.json` é o mesmo da 0.5.0. Existe pela cadeia do MinVer (ADR-0011): o `Secco.SDK.Logging` 0.2.1 sai deste commit e o referencia por `ProjectReference`.
+
 #### 0.5.0 — 2026-11-02
 
 Exportação da trilha de auditoria (ADR-0058).
@@ -1087,6 +1091,10 @@ Primeira versão (issue #25). Client credentials do OAuth 2 para chamadas de má
 
 ### Secco.SDK.Logging
 
+#### 0.2.1 — 2026-12-10
+
+**Segurança, sem mudança de código.** O mesmo caso do `Secco.SDK.AspNetCore` 0.11.2 (CVE-2026-128145 (GHSA-jhxf-6qff-p2jg) e CVE-2026-136581 (GHSA-47j5-f64q-w7xc)). A 0.2.0 referenciava uma versão antiga do `Secco.SDK.AspNetCore`, que trazia o `Microsoft.Bcl.Cryptography` 10.0.2, e quem instalava só este pacote recebia a dependência vulnerável. Agora o pacote referencia o SDK 0.11.2 e declara `Microsoft.Bcl.Cryptography` 10.0.16.
+
 #### 0.2.0 — 2026-09-10
 
 - **Alterado** passa a depender de `Secco.SDK.ClientCredentials`. Sem mudança de comportamento nem de API própria.
@@ -1106,6 +1114,10 @@ Primeira publicação. Entrega o `AddLogStream()` que a ADR-0008 prometia em 202
 - Log sem tenant vai para `Secco:LogStream:PlatformTenantId` quando configurado; sem ele, é descartado com contador — o LogStream é database-per-tenant e sem tenant não há destino (ADR-0005).
 
 ### Secco.SDK.Testing
+
+#### 0.2.1 — 2026-12-10
+
+**Segurança, sem mudança de código.** O mesmo caso do `Secco.SDK.AspNetCore` 0.11.2 (CVE-2026-128145 (GHSA-jhxf-6qff-p2jg) e CVE-2026-136581 (GHSA-47j5-f64q-w7xc)). A 0.2.0 trazia o `Microsoft.Bcl.Cryptography` 10.0.2 pelo JwtBearer. Agora o pacote declara a 10.0.16, e as dependências do .NET vão a 10.0.16.
 
 #### 0.2.0 — 2026-12-03
 
