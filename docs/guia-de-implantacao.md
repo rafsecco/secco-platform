@@ -72,7 +72,7 @@ As quatro imagens de uma versão saem do mesmo commit, com o mesmo número. A ta
 | 0.1.0 | 0.26.0 | 0.5.0 | 0.6.0 |
 | 0.2.0 | 0.26.0 | 0.5.0 | 0.6.0 |
 | 0.3.0 | 0.27.0 | 0.5.0 | 0.6.0 |
-| 0.4.0 | 0.27.0 | 0.5.0 | 0.6.0 |
+| 0.4.0 | 0.27.0 ou 0.27.1 (mesmo contrato; a 0.27.1 corrige dependência vulnerável) | 0.5.0 | 0.6.0 |
 
 A release só sai se o contrato de cada serviço for idêntico ao do client publicado (o workflow
 recusa), então a correspondência é exata.

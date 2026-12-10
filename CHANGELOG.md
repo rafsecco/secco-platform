@@ -40,7 +40,8 @@ Os alertas de 2026-12-10 derrubaram o restore (NU1902/NU1903), porque o build tr
 - Subiram junto os pins de `System.Security.Cryptography.Xml`/`Pkcs` (10.0.16), exigidos pelo DataProtection 10.0.16, e o `Microsoft.OpenApi` (2.13.0), exigido pelo `Microsoft.AspNetCore.OpenApi` 10.0.16.
 - O `Microsoft.Bcl.Cryptography` entrou no pin (10.0.16).
 - Os `openapi.json` não mudaram.
-- **O alerta do Identity também cobre o runtime do ASP.NET Core**: as imagens 0.4.0 saem sobre a `aspnet:10.0` corrigida. Os pacotes NuGet publicados levam as dependências novas na próxima versão de cada um.
+- **O alerta do Identity também cobre o runtime do ASP.NET Core**: as imagens 0.4.0 saem sobre a `aspnet:10.0` corrigida.
+- **Pacotes NuGet:** `Secco.SDK.AspNetCore` 0.11.1, `Secco.SDK.RelyingParty` 0.2.1 e `Secco.SecureGate.Client` 0.27.0 traziam o `Microsoft.Bcl.Cryptography` 10.0.2 vulnerável. Saíram corrigidos na 0.11.2, na 0.2.2 e na 0.27.1 (seções abaixo, em "Publicado").
 
 ### Imagens 0.3.0 — SecureGate (serviço) com perfis efetivos e volta do segundo fator ao login; AdminPortal
 
@@ -289,6 +290,10 @@ Não é pacote: muda o serviço SecureGate (imagem/binário). Nenhum contrato HT
 
 ### Secco.SharedKernel
 
+#### 0.7.17 — 2026-12-10
+
+Patch **sem mudança funcional**: o diff desde a 0.7.16 é vazio. Existe pela cadeia do MinVer (ADR-0011): o `Secco.SDK.AspNetCore` 0.11.2 sai deste commit e o referencia por `ProjectReference`.
+
 #### 0.7.16 — 2026-12-03
 
 Patch **sem mudança funcional**: o diff desde a 0.7.15 é vazio. Existe pela cadeia do MinVer (ADR-0011): o `Secco.SDK.Testing` 0.2.0 sai deste commit e o referencia por `ProjectReference`.
@@ -439,6 +444,10 @@ Patch **sem mudança funcional**: o conteúdo é idêntico à 0.3.2 (o diff entr
 | 0.1.0 | 2026-07-08 |
 
 ### Secco.SDK.AspNetCore
+
+#### 0.11.2 — 2026-12-10
+
+**Segurança, sem mudança de código.** As dependências vão para o .NET 10.0.16, por CVE-2026-128145 (GHSA-jhxf-6qff-p2jg) e CVE-2026-136581 (GHSA-47j5-f64q-w7xc), ambos de negação de serviço. A 0.11.1 trazia, pelo `Microsoft.IdentityModel` do JwtBearer, o `Microsoft.Bcl.Cryptography` 10.0.2, e o restore de quem trata vulnerabilidade como erro falhava com NU1903. O pacote agora declara `Microsoft.Bcl.Cryptography` 10.0.16, e a família `Microsoft.AspNetCore.*`/`Microsoft.Extensions.*` vai a 10.0.16. Quem fixou a versão à mão pode tirar o pin depois de atualizar.
 
 #### 0.11.1 — 2026-12-03
 
@@ -729,6 +738,10 @@ Patch **sem mudança funcional**: o diff de `src/LogStream/Secco.LogStream.Clien
 
 ### Secco.SecureGate.Client
 
+#### 0.27.1 — 2026-12-10
+
+**Segurança, sem mudança de contrato.** O mesmo caso do `Secco.SDK.AspNetCore` 0.11.2 (CVE-2026-128145 (GHSA-jhxf-6qff-p2jg) e CVE-2026-136581 (GHSA-47j5-f64q-w7xc)). A 0.27.0 trazia o `Microsoft.Bcl.Cryptography` 10.0.2 pelo `Secco.SDK.AspNetCore` 0.11.1, e agora referencia a 0.11.2. O `openapi.json` é o mesmo da 0.27.0, e as imagens 0.4.0 servem os dois.
+
 #### 0.27.0 — 2026-12-03
 
 Perfis efetivos no detalhe do usuário (ADR-0060). Só acréscimo: `UserDetailDto.EffectiveRoles`, os perfis que o token da pessoa leva no tenant consultado, base da pré-visualização por perfis do produto-portal. `EffectivePermissions` passa a incluir as permissões do perfil implícito do tenant, que antes faltavam.
@@ -934,6 +947,10 @@ Famílias de permissão (issue #36, ADR-0043), só acréscimos: `PermissionDefin
 
 ### Secco.SDK.RelyingParty
 
+#### 0.2.2 — 2026-12-10
+
+**Segurança, sem mudança de código.** O mesmo caso do `Secco.SDK.AspNetCore` 0.11.2 (CVE-2026-128145 (GHSA-jhxf-6qff-p2jg) e CVE-2026-136581 (GHSA-47j5-f64q-w7xc)). A 0.2.1 trazia o `Microsoft.Bcl.Cryptography` 10.0.2 pelo `Microsoft.IdentityModel` do OpenIdConnect. Agora o pacote declara a 10.0.16, e o `Microsoft.AspNetCore.Authentication.OpenIdConnect` vai a 10.0.16.
+
 #### 0.2.1 — 2026-10-21
 
 **Corrigido** — redirecionamento aberto na volta do desafio de reautenticação: a 0.2.0 conferia o caminho cru, e o navegador descarta tabulação e quebra de linha, então `/<TAB>/host` passava na conferência e virava `//host`. Agora a URL de volta é montada na forma escapada — a mesma que vai ao navegador — e recusa qualquer caractere de controle ou espaço, como o `IsLocalUrl` do ASP.NET Core. **Atualize a partir da 0.2.0.**
@@ -959,6 +976,10 @@ Primeira publicação (issue #38, ADR-0046). Custódia do token da pessoa para r
 - **AdminPortal migrado:** o cofre e a renovação próprios saíram. Sessões abertas antes da troca caem uma vez (a claim e a chave do cofre mudaram).
 
 ### Secco.SDK.ClientCredentials
+
+#### 0.1.25 — 2026-12-10
+
+Patch **sem mudança funcional**. Existe pela cadeia do MinVer (ADR-0011): o `Secco.SecureGate.Client` 0.27.1 sai deste commit e o referencia por `ProjectReference`. As dependências do .NET vão a 10.0.16, como no resto da plataforma.
 
 #### 0.1.24 — 2026-12-03
 
