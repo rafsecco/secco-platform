@@ -12,14 +12,6 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## Não publicado
 
-### `Secco.SDK.Testing` 0.3.0 — databases de teste sem `WebApplicationFactory` (ADR-0064)
-
-Sai como versão menor: a mudança é aditiva, sem quebra.
-
-- **Adicionado:** `SeccoTestSqlServer`, para teste que precisa de banco real sem subir a API, como migration aplicada do zero e concorrência ([issue #56](https://github.com/rafsecco/secco-platform/issues/56)). Tem `StartAsync()`, `GetConnectionStringFor(nome)`, `CreateDatabaseAsync(nome)` e `DisposeAsync()`. Usa o mesmo SQL Server da `SeccoApiFactory`: o container do processo ou o `SECCO_TEST_SQLSERVER`. Os databases levam sufixo próprio e são derrubados no dispose.
-- **Mudado por dentro, sem efeito visível:** a `SeccoApiFactory` passa a usar o `SeccoTestSqlServer`, para os dois caminhos não divergirem.
-- **Para quem contornava com uma subclasse de `SeccoApiFactory<Program>` cujo host nunca era construído:** troque-a pelo `SeccoTestSqlServer`. O tipo não implementa `IAsyncLifetime`: a fixture chama `StartAsync` na inicialização e `DisposeAsync` no fim.
-
 ### Imagens 0.4.1 — correção no AdminPortal
 
 Mesmos contratos da 0.4.0, sem migration nem mudança de configuração: basta trocar a tag das quatro imagens. Só o AdminPortal mudou (seção abaixo).
@@ -311,6 +303,10 @@ Não é pacote: muda o serviço SecureGate (imagem/binário). Nenhum contrato HT
 - Verificado que o SourceLink continua valendo sem a referência: o nuspec mantém `repository` com o SHA do commit e o `.snupkg` segue sendo gerado. E o componente que passa a fazer o trabalho é o do SDK, cuja versão é que governa daqui em diante — as instaladas (10.0.401 e 9.0.318) estão fora de todas as faixas afetadas pelo advisory.
 
 ### Secco.SharedKernel
+
+#### 0.7.18 — 2026-12-10
+
+Patch **sem mudança funcional**: o diff desde a 0.7.17 é vazio. Existe pela cadeia do MinVer (ADR-0011): o `Secco.SDK.Testing` 0.3.0 sai deste commit e o referencia por `ProjectReference`.
 
 #### 0.7.17 — 2026-12-10
 
@@ -1136,6 +1132,14 @@ Primeira publicação. Entrega o `AddLogStream()` que a ADR-0008 prometia em 202
 - Log sem tenant vai para `Secco:LogStream:PlatformTenantId` quando configurado; sem ele, é descartado com contador — o LogStream é database-per-tenant e sem tenant não há destino (ADR-0005).
 
 ### Secco.SDK.Testing
+
+#### 0.3.0 — 2026-12-10
+
+Databases de teste sem `WebApplicationFactory` (ADR-0064). Versão menor: a mudança é aditiva, sem quebra.
+
+- **Adicionado:** `SeccoTestSqlServer`, para teste que precisa de banco real sem subir a API, como migration aplicada do zero e concorrência ([issue #56](https://github.com/rafsecco/secco-platform/issues/56)). Tem `StartAsync()`, `GetConnectionStringFor(nome)`, `CreateDatabaseAsync(nome)` e `DisposeAsync()`. Usa o mesmo SQL Server da `SeccoApiFactory`: o container do processo ou o `SECCO_TEST_SQLSERVER`. Os databases levam sufixo próprio e são derrubados no dispose.
+- **Mudado por dentro, sem efeito visível:** a `SeccoApiFactory` passa a usar o `SeccoTestSqlServer`, para os dois caminhos não divergirem.
+- **Para quem contornava com uma subclasse de `SeccoApiFactory<Program>` cujo host nunca era construído:** troque-a pelo `SeccoTestSqlServer`. O tipo não implementa `IAsyncLifetime`: a fixture chama `StartAsync` na inicialização e `DisposeAsync` no fim.
 
 #### 0.2.1 — 2026-12-10
 

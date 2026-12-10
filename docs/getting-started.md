@@ -36,10 +36,10 @@ Versões publicadas atuais:
 
 | Pacote | Versão | Para quê |
 |---|---|---|
-| `Secco.SharedKernel` | 0.7.17 | `Result<T>`, paginação, entidades base, claims/permissions |
+| `Secco.SharedKernel` | 0.7.18 | `Result<T>`, paginação, entidades base, claims/permissions |
 | `Secco.SDK.AspNetCore` | 0.11.2 | Cross-cutting de runtime (auth, tenancy, correlation, health, resiliência, autorização, OpenAPI, background jobs, cabeçalhos de segurança) |
 | `Secco.SDK.EntityFrameworkCore` | 0.7.0 | `SeccoDbContext`, nomenclatura de banco por convention (ADR-0017), cifragem de segredo em repouso (ADR-0025) e de arquivo em streaming (ADR-0061) |
-| `Secco.SDK.Testing` | 0.2.1 | Base das factories de teste de integração (ADR-0027); marcado `DevelopmentDependency` |
+| `Secco.SDK.Testing` | 0.3.0 | Base das factories de teste de integração (ADR-0027); marcado `DevelopmentDependency` |
 | `Secco.SecureGate.Client` | 0.27.1 | Client do SecureGate + `ITenantCatalog`/`IPermissionResolver` prontos |
 | `Secco.LogStream.Client` | 0.5.1 | Client do LogStream |
 | `Secco.SDK.RelyingParty` | 0.2.2 | Custódia do token da pessoa para relying party on-behalf-of (cofre no servidor, renovação, handler de Bearer) |
