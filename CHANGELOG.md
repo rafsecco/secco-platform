@@ -12,9 +12,20 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## Não publicado
 
+### Imagens 0.4.0 — AdminPortal com clients de produto; runtime e dependências do .NET 10.0.16 (CVE-2026-128145 e CVE-2026-136581)
+
+Imagens do contrato do `Secco.SecureGate.Client` 0.27.0, `Secco.LogStream.Client` 0.5.0 e `Secco.NotificationHub.Client` 0.6.0, os mesmos da 0.3.0. Não há migration nem mudança de configuração: basta trocar a tag das quatro imagens.
+
+- **Segurança:** as quatro imagens saem sobre a `aspnet:10.0` com o runtime 10.0.16 e com as dependências corrigidas (seção abaixo). As imagens 0.1.0 a 0.3.0 rodam sobre runtime vulnerável a CVE-2026-136581: atualize.
+- **AdminPortal:** seção **Clients** na página do tenant (seção abaixo).
+
+| Plataforma (imagens) | `Secco.SecureGate.Client` | `Secco.LogStream.Client` | `Secco.NotificationHub.Client` |
+|---|---|---|---|
+| 0.4.0 | 0.27.0 | 0.5.0 | 0.6.0 |
+
 ### AdminPortal — clients de produto pela tela (ADR-0037)
 
-Sai na próxima imagem do AdminPortal. Não há migration nem mudança de configuração, e o contrato do SecureGate não mudou: a tela usa a API que já existia.
+Sai nas imagens 0.4.0. O contrato do SecureGate não mudou: a tela usa a API que já existia.
 
 - **Adicionado:** seção **Clients** na página do tenant. Lista, cria, altera o acesso (PUT de conjunto completo, sem trocar o secret), rotaciona o secret e exclui, com confirmação nas duas últimas. Só oferece o que a API aceita: escopos e perfis por tipo, URIs só em client interativo e nada de criação no tenant de plataforma.
 - **O secret aparece uma única vez**, depois de criar ou rotacionar, numa caixa com botão de copiar. Fechar a caixa ou sair da página o descarta, e ele não vai para URL, log, armazenamento do navegador nem mensagem.
@@ -29,7 +40,7 @@ Os alertas de 2026-12-10 derrubaram o restore (NU1902/NU1903), porque o build tr
 - Subiram junto os pins de `System.Security.Cryptography.Xml`/`Pkcs` (10.0.16), exigidos pelo DataProtection 10.0.16, e o `Microsoft.OpenApi` (2.13.0), exigido pelo `Microsoft.AspNetCore.OpenApi` 10.0.16.
 - O `Microsoft.Bcl.Cryptography` entrou no pin (10.0.16).
 - Os `openapi.json` não mudaram.
-- **O alerta do Identity também cobre o runtime do ASP.NET Core**, então as imagens precisam ser reconstruídas sobre a `aspnet:10.0` corrigida. Os pacotes NuGet publicados levam as dependências novas na próxima versão de cada um.
+- **O alerta do Identity também cobre o runtime do ASP.NET Core**: as imagens 0.4.0 saem sobre a `aspnet:10.0` corrigida. Os pacotes NuGet publicados levam as dependências novas na próxima versão de cada um.
 
 ### Imagens 0.3.0 — SecureGate (serviço) com perfis efetivos e volta do segundo fator ao login; AdminPortal
 
