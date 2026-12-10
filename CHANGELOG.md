@@ -12,6 +12,12 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## Não publicado
 
+### AdminPortal — seleção do "Acesso" do novo usuário
+
+Ainda não saiu em imagem (a 0.4.0 não tem a correção).
+
+- **Corrigido:** na página do tenant, o campo **Acesso** de "Novo usuário" não mostrava a opção escolhida. O `<select>` estava ligado a um `bool`, que o Blazor formata como `bool`, nunca como o texto das opções. Agora ele usa uma string. O usuário era criado com a opção certa: o defeito era só de exibição.
+
 ### Imagens 0.4.0 — AdminPortal com clients de produto; runtime e dependências do .NET 10.0.16 (CVE-2026-128145 e CVE-2026-136581)
 
 Imagens do contrato do `Secco.SecureGate.Client` 0.27.0, `Secco.LogStream.Client` 0.5.0 e `Secco.NotificationHub.Client` 0.6.0, os mesmos da 0.3.0. Não há migration nem mudança de configuração: basta trocar a tag das quatro imagens.

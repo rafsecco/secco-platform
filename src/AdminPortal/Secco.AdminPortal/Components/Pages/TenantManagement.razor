@@ -90,9 +90,11 @@ else
             @* ADR-0033: o operador não escolhe senha de ninguém — ou a pessoa recebe convite,
                ou a conta entra só pelo diretório corporativo. *@
             <label>Acesso
-                <select @bind="_newUserLocalLogin">
-                    <option value="true">Com senha local (envia convite por e-mail)</option>
-                    <option value="false">Só login corporativo (Entra ID)</option>
+                @* Ligado a string: o Blazor formata bool como bool (para atributos como checked),
+                   nunca como o texto das opções, e o select ficava sem seleção visível. *@
+                <select @bind="_newUserAccess">
+                    <option value="@LocalLoginAccess">Com senha local (envia convite por e-mail)</option>
+                    <option value="@CorporateLoginAccess">Só login corporativo (Entra ID)</option>
                 </select>
             </label>
             @if (_roles is { Count: > 0 })
@@ -442,7 +444,9 @@ else
     private string _newMemberEmail = string.Empty;
     private PendingMemberAction? _pendingMember;
     private string _newUserEmail = string.Empty;
-    private bool _newUserLocalLogin = true;
+    private const string LocalLoginAccess = "local";
+    private const string CorporateLoginAccess = "corporate";
+    private string _newUserAccess = LocalLoginAccess;
     private readonly HashSet<string> _newUserRoles = new(StringComparer.Ordinal);
     private string _newRoleName = string.Empty;
     private string _newDbProduct = string.Empty;
@@ -569,11 +573,11 @@ else
         await RunAsync(async () =>
         {
             var email = _newUserEmail.Trim();
-            await UserAdminService.CreateUserAsync(TenantId, email, _newUserLocalLogin, [.. _newUserRoles]);
+            var localLogin = _newUserAccess != CorporateLoginAccess;
+            await UserAdminService.CreateUserAsync(TenantId, email, localLogin, [.. _newUserRoles]);
             _newUserEmail = string.Empty;
             _newUserRoles.Clear();
-            var localLogin = _newUserLocalLogin;
-            _newUserLocalLogin = true;
+            _newUserAccess = LocalLoginAccess;
             await ReloadUsersAsync();
             _message = localLogin
                 ? $"Usuário criado. Convite enviado para {email}."
