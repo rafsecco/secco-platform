@@ -34,7 +34,8 @@ public abstract class SeccoApiFactory<TProgram> : WebApplicationFactory<TProgram
 	/// <summary>Role padrão dos tokens de teste — as permissões vêm de <see cref="AddRolePermissions"/>.</summary>
 	public const string DefaultTestRole = "test-admin";
 
-	private readonly SeccoSqlServerInstance _sqlServer = new();
+	// O mesmo tipo que o adotante usa sem factory (ADR-0064): os dois caminhos não divergem.
+	private readonly SeccoTestSqlServer _sqlServer = new();
 	private readonly SemaphoreSlim _migrationLock = new(1, 1);
 
 	/// <summary>

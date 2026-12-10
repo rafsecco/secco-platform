@@ -4,7 +4,7 @@
 > Nenhum código deve contradizer uma ADR com status **Aceita**.
 > Para mudar uma decisão, cria-se uma nova ADR que **substitui** a anterior — ADRs nunca são editadas retroativamente nem apagadas.
 
-**Última atualização:** 2026-12-03 (ADR-0063 aceita)
+**Última atualização:** 2026-12-10 (ADR-0064 aceita)
 **Produtos cobertos:** Secco.SecureGate, Secco.LogStream, Secco.NotificationHub, Secco.Configuration, Secco.FeatureFlags, Secco.Audit, Secco.AdminPortal, Secco.SharedKernel, Secco.SDK, Secco.Templates
 
 ---
@@ -2656,6 +2656,43 @@ Alternativas avaliadas:
 - **Contenção num servidor só:** muitas classes criando database ao mesmo tempo podem esbarrar no lock exclusivo do banco `model` (erro 1807). Isso precisa ser medido na entrega com a solution inteira. Se aparecer, a correção fica no `Secco.SDK.Testing` (nova tentativa ou serialização da criação), nunca nos produtos.
 - **Passa a ser proibido em teste:** criar objeto de servidor com nome fixo, como login, credential ou configuração de `sp_configure`. Nome de objeto de servidor leva sufixo aleatório, como os logins de runtime do SecureGate já fazem. Mexer em configuração do servidor inteiro exige nova ADR.
 - **Com o Ryuk desligado e o processo morto à força,** o container pode sobrar, o que hoje não acontece quando a factory encerra normalmente. É o preço registrado do item 3.
+
+## ADR-0064: Databases de teste sem `WebApplicationFactory` no `Secco.SDK.Testing`
+
+**Status:** Aceita
+**Data:** 2026-12-10
+
+Emenda a ADR-0027 no ponto "a lógica de container-vs-instância-externa fica num tipo `internal`" e o item 6 da ADR-0063. O resto das duas continua valendo.
+
+### Contexto
+
+Desde a ADR-0063, o `Secco.SDK.Testing` sobe um SQL Server por processo de teste, mas só a `SeccoApiFactory<TProgram>` chega a ele. O servidor (`SeccoSharedSqlServer`), os databases com sufixo e limpeza (`SeccoSqlServerInstance`) e a imagem são `internal`. Teste que precisa de banco sem subir a API não tem como pedir um database nesse servidor. É o caso de migration aplicada do zero e de concorrência com várias conexões ao mesmo banco.
+
+O `secco-intranet` mediu o custo ([issue #56](https://github.com/rafsecco/secco-platform/issues/56)). A fixture de migrations dele subia um `MsSqlContainer` próprio, com outra imagem, ao lado do container do SDK. Uma rodada baixava duas imagens de ~2,2 GB e mantinha dois SQL Servers vivos, de ~700 MB cada. Num agente hosted do GitHub, o disco chegava a 96% durante o `dotnet test`. O contorno atual dele é uma subclasse de `SeccoApiFactory<Program>` cujo host nunca é construído, usada só por `InitializeAsync`, `GetConnectionStringFor` e o dispose. Funciona, mas depende de o `WebApplicationFactory` só construir o host no primeiro `Services` ou `CreateClient`, que é detalhe de implementação dele.
+
+A ADR-0027 deixou o tipo `internal` para manter mínima a superfície pública sujeita a semver (ADR-0009). Esse motivo continua certo para a mecânica: subida com tentativas, container compartilhado, imagem. Não vale para a operação que o adotante precisa, que já existe e já é estável dentro da factory: pedir um database com sufixo e tê-lo derrubado no fim.
+
+Alternativas avaliadas:
+
+- **Tornar públicos `SeccoSqlServerInstance` e `SeccoSharedSqlServer`.** Expõe a mecânica junto com a operação: tentativas de subida, construtores de teste, servidor compartilhado. Qualquer mudança nela vira quebra de semver. Descartada.
+- **Tornar pública a imagem (`DefaultImage`).** Resolve só a duplicação da tag. O adotante seguiria com um segundo SQL Server, que é o custo real. Descartada.
+- **Manter o contorno da subclasse da factory.** Prende o adotante a um detalhe do `WebApplicationFactory` e exige `Audience` e `MigrateAsync` sem sentido para quem não sobe API. Descartada.
+- **Implementar `IAsyncLifetime` do xUnit no tipo novo.** Prenderia a forma do tipo à versão do xUnit, e a migração para o v3 (fora desta decisão, ADR-0063) mudaria a interface. O adotante embrulha o tipo na fixture dele em duas linhas. Descartada.
+
+### Decisão
+
+1. **Nasce um tipo público, `SeccoTestSqlServer`,** `sealed` e `IAsyncDisposable`, com `StartAsync()`, `GetConnectionStringFor(nome)` e `CreateDatabaseAsync(nome)`. O servidor é o mesmo da factory: o container do processo (ADR-0063) ou o apontado por `SECCO_TEST_SQLSERVER`, que continua com precedência. Os databases recebem o sufixo da instância e são derrubados no `DisposeAsync`, sem que falha nessa limpeza derrube a suíte. O servidor nunca é parado ali.
+2. **Um caminho só.** A `SeccoApiFactory<TProgram>` passa a usar o `SeccoTestSqlServer` por dentro. A factory e o tipo novo não podem divergir em servidor, sufixo, allowlist de nome nem limpeza.
+3. **A mecânica continua `internal`.** `SeccoSqlServerInstance`, `SeccoSharedSqlServer` e a imagem seguem fora da superfície pública. Quem usa o tipo novo recebe a mesma imagem sem copiar a tag.
+4. **Sem dependência de framework de teste no tipo.** Ele não implementa `IAsyncLifetime`. O ciclo de vida fica com a fixture de quem o usa.
+5. **Versão menor.** A mudança é aditiva e sai no `Secco.SDK.Testing` 0.3.0, com nota no CHANGELOG.
+
+### Consequências
+
+- **Mais fácil:** teste de migration, de concorrência ou de engine sem API usa o SQL Server do processo, sem segundo container. O adotante apaga a subclasse da factory.
+- **Superfície pública maior:** quatro membros novos sujeitos a semver. Mudar nome ou assinatura deles passa a ser quebra.
+- **A allowlist de nome de database (ADR-0020) vale igual no tipo novo:** `CREATE` e `DROP DATABASE` não aceitam parâmetro, e o nome passa pela mesma validação antes de ser concatenado.
+- **Valem para o tipo novo as proibições da ADR-0063:** objeto de servidor só com sufixo aleatório, e nenhuma alteração de configuração do servidor inteiro.
 
 ---
 

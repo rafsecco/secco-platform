@@ -45,3 +45,24 @@ Nos dois modos, cada factory recebe os próprios databases, com um sufixo aleat�
 
 - objeto de servidor (login, credential) leva sufixo aleatório no nome, nunca nome fixo;
 - configuração do servidor inteiro (`sp_configure`) não se altera em teste.
+
+## Databases sem subir a API
+
+Teste de migration, de concorrência ou de engine precisa de banco real, mas não da API. Para ele há o `SeccoTestSqlServer` (ADR-0064). Ele usa o mesmo servidor da factory, o container do processo ou o `SECCO_TEST_SQLSERVER`, sem subir um segundo SQL Server.
+
+```csharp
+public sealed class BancosFixture : IAsyncLifetime
+{
+    private readonly SeccoTestSqlServer _sqlServer = new();
+
+    public Task InitializeAsync() => _sqlServer.StartAsync();
+
+    public string ConnectionStringFor(string nome) => _sqlServer.GetConnectionStringFor(nome);
+
+    public async Task DisposeAsync() => await _sqlServer.DisposeAsync();
+}
+```
+
+- `GetConnectionStringFor` só monta a connection string: as migrations do EF Core criam o banco. Para quem não cria o próprio banco, há `CreateDatabaseAsync`.
+- O nome segue a mesma regra da factory: minúsculas, dígitos e `_`, começando por letra. Ele recebe o sufixo da instância, e o database é derrubado no `DisposeAsync`.
+- O tipo não implementa o `IAsyncLifetime` do xUnit de propósito: o ciclo de vida fica com a sua fixture.
