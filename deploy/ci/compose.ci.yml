@@ -19,7 +19,7 @@ x-smoke-clients: &smoke-clients
 
 services:
   sqlserver:
-    image: mcr.microsoft.com/mssql/server:2022-latest@sha256:4525e3efac9f3e241cb003bb2ff2a82818b502f37e12049d788b1a9fa7e13b7f
+    image: mcr.microsoft.com/mssql/server:2022-latest@sha256:f30bcdd9ede0bc9edcea5423ce88a9aa1d67dd9ff91d0fd69b137a902b27acbb
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_SA_PASSWORD: "${SMOKE_SA_PASSWORD:?}"
@@ -32,7 +32,7 @@ services:
 
   sqlserver-init:
     # O DBA do guia: aplica deploy/sql/sqlserver-plataforma.sql com as senhas do .env
-    image: mcr.microsoft.com/mssql/server:2022-latest@sha256:4525e3efac9f3e241cb003bb2ff2a82818b502f37e12049d788b1a9fa7e13b7f
+    image: mcr.microsoft.com/mssql/server:2022-latest@sha256:f30bcdd9ede0bc9edcea5423ce88a9aa1d67dd9ff91d0fd69b137a902b27acbb
     depends_on:
       sqlserver:
         condition: service_healthy
