@@ -1,0 +1,490 @@
+@implements IDisposable
+@inject IProductClientAdminService ProductClientService
+@inject IJSRuntime JS
+@inject ILogger<ProductClientsSection> Logger
+@using Microsoft.JSInterop
+@using Secco.SecureGate.Client
+
+@* Clients de produto do tenant (ADR-0037), on-behalf-of o operador. O secret só existe neste componente,
+   entre a resposta de criar/rotacionar e o fechamento da caixa: nunca em URL, log, armazenamento do
+   navegador nem mensagem (ADR-0020). Seção independente: falhar aqui não derruba a página do tenant. *@
+<section>
+    <h2>Clients</h2>
+    <p class="muted">
+        Aplicações deste tenant com credencial própria (ADR-0037). O token sai com o <code>tenant_id</code> deste
+        tenant e só alcança dados dele. Máquina usa <code>client_credentials</code>; login de pessoa,
+        <code>authorization_code</code>.
+    </p>
+
+    @if (_message is not null)
+    {
+        <p class="success" role="status">@_message</p>
+    }
+    @if (_actionError is not null)
+    {
+        <p class="error" role="alert">@_actionError</p>
+    }
+
+    @if (_issued is not null)
+    {
+        <div class="form-card secret-box" role="alertdialog" aria-labelledby="secret-title">
+            <h3 id="secret-title">Secret de @_issued.ClientId</h3>
+            <p><strong>Guarde agora; ele não aparece de novo.</strong> Fechar esta caixa ou sair da página o descarta.</p>
+            <p><code class="secret" @ref="_secretElement">@_issued.Secret</code></p>
+            <button @onclick="CopySecretAsync">Copiar</button>
+            <button @onclick="CloseSecret">Já guardei — fechar</button>
+            @if (_copyStatus is not null)
+            {
+                <span class="muted" role="status">@_copyStatus</span>
+            }
+        </div>
+    }
+
+    @if (_pending is not null)
+    {
+        <div class="form-card" role="alertdialog">
+            <p>@_pending.Message</p>
+            <button @onclick="ConfirmPendingAsync" disabled="@_busy">Confirmar</button>
+            <button @onclick="() => _pending = null" disabled="@_busy">Cancelar</button>
+        </div>
+    }
+
+    @if (_loadError is not null)
+    {
+        <p class="error" role="alert">@_loadError</p>
+    }
+    else if (_clients is null)
+    {
+        <p>Carregando…</p>
+    }
+    else if (_clients.Count == 0)
+    {
+        <p>Nenhum client de produto.</p>
+    }
+    else
+    {
+        @* A API hoje devolve createdAt nulo (a entidade do OpenIddict não guarda a data): a coluna só aparece
+           quando há o que mostrar, em vez de uma coluna inteira de "—". *@
+        var showCreatedAt = _clients.Any(client => client.CreatedAt is not null);
+        <table class="grid">
+            <thead><tr><th>Client</th><th>Tipo</th><th>Escopos</th><th>Perfis</th>@if (showCreatedAt) { <th>Criado em</th> }<th></th></tr></thead>
+            <tbody>
+                @foreach (var client in _clients)
+                {
+                    <tr>
+                        <td>
+                            @client.Name<br /><code class="muted">@client.ClientId</code>
+                            @if (client.IsInteractive && client.RedirectUris.Count > 0)
+                            {
+                                <br /><span class="muted">@string.Join(", ", client.RedirectUris)</span>
+                            }
+                        </td>
+                        <td>@client.Type</td>
+                        <td>@string.Join(", ", client.Scopes)</td>
+                        <td>@(client.IsInteractive ? "os da pessoa" : client.Roles.Count == 0 ? "—" : string.Join(", ", client.Roles))</td>
+                        @if (showCreatedAt)
+                        {
+                            <td>@(client.CreatedAt?.ToLocalTime().ToString("g") ?? "—")</td>
+                        }
+                        <td>
+                            <button @onclick="() => StartEdit(client)" disabled="@_busy">Alterar acesso</button>
+                            <button @onclick="() => AskRotate(client)" disabled="@_busy">Rotacionar secret</button>
+                            <button @onclick="() => AskDelete(client)" disabled="@_busy">Excluir</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    @if (_edit is not null)
+    {
+        <div class="form-card">
+            <h3>Alterar acesso de @_edit.ClientId</h3>
+            <p class="muted">Grava o conjunto completo abaixo. Alterar acesso não troca o secret; o tipo não muda.</p>
+            @FormFields(_edit, typeEditable: false)
+            <button @onclick="SaveEditAsync" disabled="@_busy">Salvar acesso</button>
+            <button @onclick="() => _edit = null" disabled="@_busy">Cancelar</button>
+        </div>
+    }
+
+    @if (IsPlatformTenant)
+    {
+        <p class="muted">
+            O tenant de plataforma não recebe client de produto. Os clients sem tenant (<code>SecureGate:PlatformClients</code>)
+            vêm da configuração da instalação.
+        </p>
+    }
+    else
+    {
+        <div class="form-card">
+            <h3>Novo client</h3>
+            @FormFields(_create, typeEditable: true)
+            <button @onclick="CreateAsync" disabled="@_busy">Criar client</button>
+        </div>
+    }
+</section>
+
+@code {
+    /// <summary>Tenant alvo (rota da página).</summary>
+    [Parameter] public Guid TenantId { get; set; }
+
+    /// <summary>Perfis do tenant, carregados pela página.</summary>
+    [Parameter] public IReadOnlyList<RoleSummary>? Roles { get; set; }
+
+    private static readonly Dictionary<string, string> ScopeHints = new(StringComparer.Ordinal)
+    {
+        ["logstream"] = "logs e auditoria (LogStream)",
+        ["notificationhub"] = "notificações (NotificationHub)",
+        [ProductClientScopes.DirectoryRead] = "ler as pessoas do tenant (ADR-0045)",
+        [ProductClientScopes.TenantManage] = "gerir pessoas e perfis do tenant (ADR-0052)",
+    };
+
+    private IReadOnlyList<ProductClientSummary>? _clients;
+    private string? _loadError;
+    private string? _actionError;
+    private string? _message;
+    private bool _busy;
+    private PendingAction? _pending;
+    private ClientForm _create = ClientForm.Empty();
+    private ClientForm? _edit;
+
+    // O secret emitido: só aqui, até fechar a caixa ou o componente ser descartado
+    private IssuedClientSecret? _issued;
+    private ElementReference _secretElement;
+    private string? _copyStatus;
+
+    private sealed record PendingAction(string Message, Func<Task> Action);
+
+    private bool IsPlatformTenant => TenantId == PlatformTenant.Id;
+
+    private IEnumerable<RoleSummary> AssignableRoles => (Roles ?? []).Where(role => !role.IsImplicit);
+
+    protected override Task OnInitializedAsync() => ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            _clients = await ProductClientService.ListAsync(TenantId);
+            _loadError = null;
+        }
+        catch (ApiException exception)
+        {
+            _loadError = ApiErrorFormatter.Describe(exception.StatusCode, exception.Response);
+        }
+    }
+
+    private RenderFragment FormFields(ClientForm form, bool typeEditable) => __builder =>
+    {
+        <label>Nome<input type="text" @bind="form.Name" maxlength="100" autocomplete="off" placeholder="ex.: meu-produto-integracao" /></label>
+
+        @if (typeEditable)
+        {
+            <label>Tipo
+                <select @bind="form.Type" @bind:after="() => form.OnTypeChanged()">
+                    <option value="@ProductClientScopes.ClientCredentials">Máquina (client_credentials)</option>
+                    <option value="@ProductClientScopes.AuthorizationCode">Login de pessoa (authorization_code)</option>
+                </select>
+            </label>
+        }
+        else
+        {
+            <p class="muted">Tipo: @form.Type</p>
+        }
+
+        <fieldset>
+            <legend>Escopos</legend>
+            @foreach (var scope in ScopeOptions(form))
+            {
+                <label>
+                    <input type="checkbox" checked="@form.Scopes.Contains(scope)" @onchange="e => form.Toggle(form.Scopes, scope, e)" />
+                    <code>@scope</code> <span class="muted">@(ScopeHints.GetValueOrDefault(scope, "escopo que esta tela não conhece — mantido como está"))</span>
+                </label>
+            }
+            @if (form.Type == ProductClientScopes.ClientCredentials)
+            {
+                <p class="muted">
+                    <code>@ProductClientScopes.TenantManage</code> e <code>@ProductClientScopes.DirectoryRead</code> são só de máquina
+                    e só o operador os concede.
+                </p>
+            }
+        </fieldset>
+
+        @if (form.Type == ProductClientScopes.ClientCredentials)
+        {
+            <fieldset>
+                <legend>Perfis</legend>
+                @if (!AssignableRoles.Any() && form.Roles.Count == 0)
+                {
+                    <p class="muted">Nenhum perfil atribuível neste tenant.</p>
+                }
+                @foreach (var role in RoleOptions(form))
+                {
+                    <label>
+                        <input type="checkbox" checked="@form.Roles.Contains(role)" @onchange="e => form.Toggle(form.Roles, role, e)" />
+                        @role
+                    </label>
+                }
+            </fieldset>
+        }
+        else
+        {
+            <p class="muted">Client de login não tem perfis: o acesso vem dos perfis da pessoa que entra.</p>
+            <label>Redirect URIs (uma por linha)
+                <textarea rows="3" @bind="form.RedirectUris" placeholder="https://app.exemplo.com.br/signin-oidc"></textarea>
+            </label>
+            <label>Post-logout redirect URIs (opcional, uma por linha)
+                <textarea rows="2" @bind="form.PostLogoutRedirectUris" placeholder="https://app.exemplo.com.br/signout-callback-oidc"></textarea>
+            </label>
+        }
+    };
+
+    // Os oferecidos para o tipo, mais o que o client já tem e a tela não conhece (não se apaga o que não se entende)
+    private IEnumerable<string> ScopeOptions(ClientForm form)
+    {
+        var offered = ProductClientScopes.Offered(form.Type)
+            .Where(scope => !(IsPlatformTenant && scope == ProductClientScopes.TenantManage));
+
+        return offered.Concat(form.Scopes.Where(scope => !offered.Contains(scope, StringComparer.Ordinal))).ToList();
+    }
+
+    private IEnumerable<string> RoleOptions(ClientForm form)
+    {
+        var assignable = AssignableRoles.Select(role => role.Name).ToList();
+
+        return assignable.Concat(form.Roles.Where(role => !assignable.Contains(role, StringComparer.OrdinalIgnoreCase)));
+    }
+
+    private async Task CreateAsync()
+    {
+        if (_create.Validate() is { } invalid)
+        {
+            SetError(invalid);
+            return;
+        }
+
+        await RunAsync(async () =>
+        {
+            var issued = await ProductClientService.CreateAsync(TenantId, _create.ToInput());
+            var name = _create.Name.Trim();
+            _create = ClientForm.Empty();
+            ShowSecret(issued);
+            await ReloadAsync();
+            _message = $"Client \"{name}\" criado.";
+        });
+    }
+
+    private void StartEdit(ProductClientSummary client)
+    {
+        _edit = ClientForm.From(client);
+        _actionError = _message = null;
+    }
+
+    private async Task SaveEditAsync()
+    {
+        if (_edit is null)
+        {
+            return;
+        }
+
+        if (_edit.Validate() is { } invalid)
+        {
+            SetError(invalid);
+            return;
+        }
+
+        var edit = _edit;
+
+        await RunAsync(async () =>
+        {
+            await ProductClientService.UpdateAsync(TenantId, edit.ClientId!, edit.ToInput());
+            _edit = null;
+            await ReloadAsync();
+            _message = $"Acesso de {edit.ClientId} salvo. O secret não mudou.";
+        });
+    }
+
+    private void AskRotate(ProductClientSummary client) =>
+        _pending = new PendingAction(
+            $"Rotacionar o secret de \"{client.Name}\" ({client.ClientId})? O secret anterior deixa de valer na hora: toda aplicação que usa este client para de obter token até receber o novo.",
+            async () =>
+            {
+                var issued = await ProductClientService.RotateSecretAsync(TenantId, client.ClientId);
+                ShowSecret(issued);
+                _message = $"Secret de {client.ClientId} rotacionado. O anterior não vale mais.";
+            });
+
+    private void AskDelete(ProductClientSummary client) =>
+        _pending = new PendingAction(
+            $"Excluir \"{client.Name}\" ({client.ClientId})? Nenhum token novo sai para este client; tokens já emitidos continuam valendo até expirar.",
+            async () =>
+            {
+                await ProductClientService.DeleteAsync(TenantId, client.ClientId);
+
+                if (_edit?.ClientId == client.ClientId)
+                {
+                    _edit = null;
+                }
+
+                await ReloadAsync();
+                _message = $"Client {client.ClientId} excluído.";
+            });
+
+    private async Task ConfirmPendingAsync()
+    {
+        var pending = _pending;
+        _pending = null;
+
+        if (pending is not null)
+        {
+            await RunAsync(pending.Action);
+        }
+    }
+
+    private void ShowSecret(IssuedClientSecret issued)
+    {
+        _issued = issued;
+        _copyStatus = null;
+    }
+
+    private void CloseSecret()
+    {
+        _issued = null;
+        _copyStatus = null;
+    }
+
+    // A interop recebe o elemento, não o valor: o secret não trafega de novo pelo circuito
+    private async Task CopySecretAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("seccoAdmin.copyText", _secretElement);
+            _copyStatus = "Copiado.";
+        }
+        catch (JSException)
+        {
+            _copyStatus = "Não foi possível copiar. Selecione o texto e copie à mão.";
+        }
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _busy = true;
+        _actionError = _message = null;
+        try
+        {
+            await action();
+        }
+        catch (ApiException exception)
+        {
+            _actionError = ApiErrorFormatter.Describe(exception.StatusCode, exception.Response);
+        }
+        catch (Exception exception)
+        {
+            // Só a exceção: nenhuma resposta com secret chega aqui (falha não tem secret)
+            Logger.LogError(exception, "Falha na gestão de clients do tenant {TenantId}.", TenantId);
+            _actionError = "Falha inesperada. Tente novamente.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void SetError(string message)
+    {
+        _actionError = message;
+        _message = null;
+    }
+
+    /// <summary>Descarta o secret ao sair da página.</summary>
+    public void Dispose() => CloseSecret();
+
+    private sealed class ClientForm
+    {
+        public string? ClientId { get; private init; }
+        public string Name { get; set; } = string.Empty;
+        public string Type { get; set; } = ProductClientScopes.ClientCredentials;
+        public HashSet<string> Scopes { get; } = new(StringComparer.Ordinal);
+        public HashSet<string> Roles { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public string RedirectUris { get; set; } = string.Empty;
+        public string PostLogoutRedirectUris { get; set; } = string.Empty;
+
+        public static ClientForm Empty() => new();
+
+        public static ClientForm From(ProductClientSummary client)
+        {
+            var form = new ClientForm
+            {
+                ClientId = client.ClientId,
+                Name = client.Name,
+                Type = client.Type,
+                RedirectUris = string.Join('\n', client.RedirectUris),
+                PostLogoutRedirectUris = string.Join('\n', client.PostLogoutRedirectUris),
+            };
+            form.Scopes.UnionWith(client.Scopes);
+            form.Roles.UnionWith(client.Roles);
+
+            return form;
+        }
+
+        public void Toggle(HashSet<string> set, string value, ChangeEventArgs change)
+        {
+            if (change.Value is true)
+            {
+                set.Add(value);
+            }
+            else
+            {
+                set.Remove(value);
+            }
+        }
+
+        // Trocar o tipo tira o que o novo tipo não admite: escopos só de máquina e perfis do interativo
+        public void OnTypeChanged()
+        {
+            var kept = ProductClientScopes.Sanitize(Type, Scopes);
+            Scopes.Clear();
+            Scopes.UnionWith(kept);
+
+            if (Type == ProductClientScopes.AuthorizationCode)
+            {
+                Roles.Clear();
+            }
+        }
+
+        public string? Validate()
+        {
+            if (string.IsNullOrWhiteSpace(Name))
+            {
+                return "Informe o nome do client.";
+            }
+
+            if (ProductClientScopes.Sanitize(Type, Scopes).Count == 0)
+            {
+                return "Marque ao menos um escopo.";
+            }
+
+            if (Type == ProductClientScopes.AuthorizationCode && ProductClientScopes.ParseUris(RedirectUris).Count == 0)
+            {
+                return "Client de login exige ao menos uma redirect URI.";
+            }
+
+            return null;
+        }
+
+        public ProductClientInput ToInput()
+        {
+            var interactive = Type == ProductClientScopes.AuthorizationCode;
+
+            return new ProductClientInput(
+                Name.Trim(),
+                Type,
+                ProductClientScopes.Sanitize(Type, Scopes),
+                interactive ? [] : [.. Roles],
+                interactive ? ProductClientScopes.ParseUris(RedirectUris) : [],
+                interactive ? ProductClientScopes.ParseUris(PostLogoutRedirectUris) : []);
+        }
+    }
+}

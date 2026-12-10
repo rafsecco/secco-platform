@@ -15,50 +15,53 @@ public static class ApiErrorFormatter
 	/// <param name="responseBody">Corpo da resposta (ProblemDetails, se houver).</param>
 	public static string Describe(int statusCode, string? responseBody)
 	{
-		switch (statusCode)
+		if (statusCode == 401)
 		{
-			case 401:
-				return "Sessão expirada ou sem autorização. Faça login novamente.";
-			case 403:
-				return "Você não tem permissão para esta operação.";
+			return "Sessão expirada ou sem autorização. Faça login novamente.";
 		}
 
-		if (TryReadProblemDetail(responseBody) is { Length: > 0 } detail)
+		var (detail, title) = TryReadProblem(responseBody);
+
+		// 403 da política de autorização vem sem corpo; o recusado por regra do SecureGate traz o motivo no detail.
+		// O title ("Forbidden") não diz nada a mais que a mensagem genérica.
+		if (statusCode == 403)
 		{
-			return detail;
+			return detail ?? "Você não tem permissão para esta operação.";
+		}
+
+		if ((detail ?? title) is { } text)
+		{
+			return text;
 		}
 
 		return $"Não foi possível concluir a operação (HTTP {statusCode}).";
 	}
 
-	private static string? TryReadProblemDetail(string? body)
+	private static (string? Detail, string? Title) TryReadProblem(string? body)
 	{
 		if (string.IsNullOrWhiteSpace(body))
 		{
-			return null;
+			return (null, null);
 		}
 
 		try
 		{
 			using var document = JsonDocument.Parse(body);
 
-			if (document.RootElement.TryGetProperty("detail", out var detail)
-				&& detail.GetString() is { Length: > 0 } detailText)
-			{
-				return detailText;
-			}
-
-			if (document.RootElement.TryGetProperty("title", out var title)
-				&& title.GetString() is { Length: > 0 } titleText)
-			{
-				return titleText;
-			}
+			return (ReadText(document.RootElement, "detail"), ReadText(document.RootElement, "title"));
 		}
 		catch (JsonException)
 		{
 			// Corpo não-JSON — cai na mensagem genérica
+			return (null, null);
 		}
-
-		return null;
 	}
+
+	private static string? ReadText(JsonElement root, string property) =>
+		root.ValueKind == JsonValueKind.Object
+		&& root.TryGetProperty(property, out var value)
+		&& value.ValueKind == JsonValueKind.String
+		&& value.GetString() is { Length: > 0 } text
+			? text
+			: null;
 }

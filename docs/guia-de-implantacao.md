@@ -392,13 +392,31 @@ Um produto que consome a plataforma, como a Intranet, pode rodar no mesmo host, 
 
    Inclua o nome no `.env`, na lista de aliases e no `environment` do serviço `proxy`, como os outros. Depois, `docker compose up -d proxy`.
 
-4. **Client de produto para LogStream e NotificationHub.** Se o produto grava auditoria, envia log ou
-   notifica, ele chama os dois com um client **de produto** do tenant dele (limitação 4), criado pelo
-   operador pela API ou pelo AdminPortal. O client tem os escopos `logstream` e `notificationhub` e um
-   perfil do tenant com as permissões das chamadas que faz. No produto, as credenciais vão em
-   `Secco__LogStream__ClientId`/`ClientSecret` e `Secco__NotificationHub__ClientId`/`ClientSecret`, e
-   a URL do SecureGate vem de `Secco__SecureGate__BaseUrl`. O smoke prova esse caminho: com a
-   permissão, `201` na trilha e `202` na notificação; sem ela, `403`.
+4. **Clients de produto do tenant.** Os clients de máquina do produto são clients **de produto** do
+   tenant dele (ADR-0037, limitação 4), e o operador os cria no AdminPortal, na seção **Clients** da
+   página do tenant. Nenhum client com `securegate:admin` precisa voltar à instalação para isso.
+   - **Integração** (grava auditoria, envia log ou notifica): escopos `logstream` e `notificationhub`,
+     mais um perfil do tenant com as permissões das chamadas que o produto faz. No produto, as
+     credenciais vão em `Secco__LogStream__ClientId`/`ClientSecret` e
+     `Secco__NotificationHub__ClientId`/`ClientSecret`, e a URL do SecureGate vem de
+     `Secco__SecureGate__BaseUrl`. O smoke prova esse caminho: com a permissão, `201` na trilha e
+     `202` na notificação; sem ela, `403`.
+   - **Gestão** (o produto administra pessoas e perfis do próprio tenant e lê o diretório):
+     `securegate:tenant-manage` e `directory:read` (ADR-0052 e ADR-0045). Os dois são só de
+     `client_credentials` e só o operador os concede.
+   - **Login de pessoa**, se o produto não usa um client de plataforma para isso: tipo
+     `authorization_code`, com as redirect URIs do produto (por exemplo,
+     `https://intranet.exemplo.com.br/signin-oidc`). Esse client não tem perfis: valem os da pessoa
+     que entra.
+
+   O secret aparece **uma única vez**, numa caixa com botão de copiar, logo depois de criar ou de
+   rotacionar. Guarde-o antes de fechar a caixa. Rotacionar invalida o anterior na hora. Excluir não
+   derruba tokens já emitidos, que valem até expirar (5 minutos). Alterar escopos, perfis ou URIs não
+   troca o secret.
+
+   A API é equivalente, com um token de operador: `POST /api/v1/tenants/{tenantId}/clients`, com
+   corpo `{"name", "type", "scopes", "roles", "redirectUris", "postLogoutRedirectUris"}`, mais
+   `PUT`/`DELETE .../clients/{clientId}` e `POST .../clients/{clientId}/rotate-secret`.
 
 Suba a plataforma primeiro: o `migrate` do produto publica o catálogo de permissões no SecureGate e precisa dele no ar.
 

@@ -228,6 +228,22 @@
     - solution inteira: 2.819 testes verdes em 341 s com o build, no máximo 2 SQL Servers ao mesmo tempo;
     - nenhum erro 1807 (lock no banco `model`), o risco registrado na ADR.
   - **Processo:** os testes unitários do núcleo foram feitos por subagente (Sonnet) e revisados. Publicados `Secco.SDK.Testing` 0.2.0 e `Secco.SharedKernel` 0.7.16 (só cadeia do MinVer).
+- [x] **Clients de produto no AdminPortal** (ADR-0037 sobre a ADR-0023, 2026-12-10, sem ADR nova; spec e plano em `docs/superpowers/`):
+  - **O problema:** a API de clients de produto existia desde a ADR-0037, mas não havia tela. Para criar os clients de máquina de um produto-portal (gestão com `securegate:tenant-manage` + `directory:read`; integração com `logstream` + `notificationhub` e perfil), o operador recriava o client de bootstrap com `securegate:admin` só para rodar `curl`. Isso devolvia à instalação o segredo com poder total que o console existe para evitar.
+  - **Entrega:** seção **Clients** na página do tenant, on-behalf-of o operador, com listar, criar, alterar acesso (PUT de conjunto completo, sem trocar o secret), rotacionar e excluir com confirmação. A tela só oferece o que a API aceita: escopos e perfis por tipo, URIs só em client interativo, tipo fixo e nada de criação no tenant de plataforma. O secret aparece uma única vez, numa caixa com botão de copiar. Ele vive só no componente, e o `ToString()` do portador o omite. O `403` passou a mostrar o `detail` do ProblemDetails quando a API o manda. Contrato inalterado.
+  - **Verificado no navegador** contra o DEV:
+    - criados `meu-produto-gestao`, `meu-produto-integracao` (com o perfil `dev-admin`) e um client interativo;
+    - token pelo `/connect/token` com os dois de máquina, já com `tenant_id` e o papel;
+    - rotação: o secret antigo leva `401` e o novo passa;
+    - alteração de acesso: o escopo retirado é recusado e o mesmo secret segue valendo;
+    - exclusão: o client some da lista e leva `401`;
+    - URI `ftp://` mostra o `detail` do `400`;
+    - o secret não aparece no DOM depois de fechar a caixa, nem ao recarregar, na URL, no armazenamento do navegador ou nos logs dos dois serviços.
+  - **Achados:**
+    - a API devolve `createdAt` sempre nulo, porque a entidade do OpenIddict não guarda a data, e a coluna só aparece quando há data;
+    - as operações do operador sobre clients não entram na trilha da ADR-0054, que é só de `securegate:tenant-manage`;
+    - o critério "admin de tenant não vê `tenant-manage`" vale por construção, porque o AdminPortal só admite operador.
+  - **De passagem:** os alertas de 2026-12-10 derrubaram o restore (NU1902/NU1903): GHSA-jhxf-6qff-p2jg em `Microsoft.Bcl.Cryptography` e GHSA-47j5-f64q-w7xc no Identity, ambos de negação de serviço. A família 10.0.12 do .NET subiu para a 10.0.16. Junto subiram os pins de `System.Security.Cryptography.Xml`/`Pkcs` (10.0.16), exigidos pelo DataProtection, e o `Microsoft.OpenApi` (2.13.0), exigido pelo `AspNetCore.OpenApi`. Os contratos não mudaram. O `Microsoft.Bcl.Cryptography` entrou no pin. Suíte inteira verde: 14 projetos, 2.836 testes.
 - [x] **Exportação de listagens em Excel e PDF** (**ADR-0058**, 2026-11-02): pacote novo `Secco.SDK.Documents` com gravadores próprios de `.xlsx` (zip + `XmlWriter`) e PDF tabular (fontes padrão, WinAnsi), sem dependência de terceiros em runtime — o PDFsharp/MigraDoc virou AGPL ou comercial na 6.5.0, e o Open XML SDK segura a planilha em memória (395 MB para 200 mil linhas, medido); memória constante medida (55 MB com 1 milhão de linhas no Excel); nenhuma célula vira fórmula, texto escapado no PDF, limite de linhas, concorrência limitada, temporário 0600 com varredura de restos, nome gerado no servidor; mutação 14 de 14. Primeiro consumidor: `GET /api/v1/audit-entries/export` no LogStream, com `audit-entries:export`, limite por pessoa e trilha síncrona fail-closed antes do envio; `installation-operator` ganhou a permissão (emenda à ADR-0024) e o AdminPortal baixa por `POST` com antiforgery, num client sem retry. Exportação assíncrona fica para ADR própria, junto com o armazenamento de arquivos.
 
 ## Backlog
@@ -314,7 +330,7 @@ Cada uma tem uma condição que a destrava; nenhuma é "quando sobrar tempo".
 | Item | Gatilho |
 |---|---|
 | **Full-text search no LogStream** (hoje `LIKE`, ADR-0018) | demanda real de busca; implementação por provider |
-| **AdminPortal como console completo da instalação** (ADR-0051; criar tenant, perfis, membros, federação Entra, grupos do diretório e trilha já entregues): ativar/desativar tenant, provisionar banco (ADR-0028, script e automático) e clients de produto (ADR-0037) — vínculos de pessoa (ADR-0040) já têm tela; a API de todas já existe sob `securegate:admin` | primeira instalação real que precise criar um tenant além do de plataforma |
+| **AdminPortal como console completo da instalação** (ADR-0051; criar tenant, perfis, membros, federação Entra, grupos do diretório, trilha e clients de produto já entregues): ativar/desativar tenant e provisionar banco (ADR-0028, script e automático) — vínculos de pessoa (ADR-0040) e clients de produto (ADR-0037, 2026-12-10) já têm tela; a API de todas já existe sob `securegate:admin` | primeira instalação real que precise criar um tenant além do de plataforma |
 | **Webhook e dashboard do LogStream** | demanda real |
 | **Broker de mensageria** (ADR-0015 Camada 3) | caso real de multi-produtor/multi-consumidor; exige ADR nova |
 | **OpenTelemetry** substituindo o `TraceId` manual (ADR-0008) | quando observabilidade distribuída passar a doer |

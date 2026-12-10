@@ -64,7 +64,14 @@ Console de operação da plataforma Secco (Fase 7, **ADR-0023**). É o primeiro 
 **Trilha (ADR-0054)**
 - Seção **Trilha** na página do tenant: o que as aplicações com `securegate:tenant-manage` escreveram no tenant, gravado pelo SecureGate antes de cada operação. Só o operador lê.
 
-**Ainda não tem tela** (a API existe, sob `securegate:admin` — ver o backlog do [roadmap](../../docs/roadmap.md)): ativar/desativar tenant, provisionamento de banco (ADR-0028) e clients de produto (ADR-0037).
+**Clients de produto (ADR-0037)**
+- Seção **Clients** na página do tenant: lista clientId, nome, tipo, escopos e perfis (nunca o secret); cria, altera o acesso (PUT com o conjunto completo, idempotente, sem trocar o secret), rotaciona o secret e exclui, os dois últimos com confirmação.
+- Só oferece o que a API aceita: `securegate:tenant-manage` e `directory:read` só em `client_credentials` (ADR-0052/0045); perfis só em `client_credentials`; redirect URIs e post-logout URIs só em `authorization_code`; tipo fixo depois de criado. No tenant de plataforma a seção não oferece criação. A lista de escopos espelha a do SecureGate (`SecureGateScopes`), e produto novo entra nos dois lugares. Escopo que a tela não conhece aparece marcado e é preservado ao alterar.
+- O secret aparece **uma única vez**, depois de criar ou rotacionar, numa caixa com botão de copiar. Ele vive só no estado do componente, some ao fechar a caixa ou sair da página e nunca vai para URL, log, armazenamento do navegador nem mensagem. O botão copia o texto do próprio elemento (`wwwroot/admin.js`, servido de `'self'` pela CSP da ADR-0057), então o valor não volta pela interop. O `ToString()` do portador (`IssuedClientSecret`) não o inclui.
+- Essas operações do operador não entram na seção *Trilha*: a trilha da ADR-0054 registra só o que entra com `securegate:tenant-manage`.
+- A coluna "Criado em" só aparece quando a API devolve a data. Hoje ela não devolve: a entidade do OpenIddict não guarda a criação.
+
+**Ainda não tem tela** (a API existe, sob `securegate:admin` — ver o backlog do [roadmap](../../docs/roadmap.md)): ativar/desativar tenant e provisionamento de banco (ADR-0028).
 
 ## Configuração (`Secco:SecureGate`)
 
@@ -96,4 +103,4 @@ O AdminPortal é distribuído como imagem no GHCR (`ghcr.io/rafsecco/secco-admin
 
 ## Testes
 
-`tests/AdminPortal/Secco.AdminPortal.Tests` (ADR-0012): `SecureGateClientFactory` (encaminhamento do token on-behalf-of), serviços de tenant/usuário/role/concessão (projeção dos DTOs, client substituído), consulta de logs (token + `X-Tenant-Id`), catálogo e entrada de famílias de permissão, provisionamento pelo diretório, trilha e smoke de composição (o app sobe e expõe o liveness sem depender do SecureGate no ar). A custódia do token é testada no próprio `Secco.SDK.RelyingParty`.
+`tests/AdminPortal/Secco.AdminPortal.Tests` (ADR-0012): `SecureGateClientFactory` (encaminhamento do token on-behalf-of), serviços de tenant/usuário/role/concessão e de clients de produto (projeção dos DTOs, conjunto completo no PUT, secret fora do `ToString()`, escopos por tipo, client substituído), consulta de logs (token + `X-Tenant-Id`), catálogo e entrada de famílias de permissão, provisionamento pelo diretório, trilha e smoke de composição (o app sobe e expõe o liveness sem depender do SecureGate no ar). A custódia do token é testada no próprio `Secco.SDK.RelyingParty`.
