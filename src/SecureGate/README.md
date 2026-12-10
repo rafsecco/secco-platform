@@ -120,7 +120,7 @@ Todo token de pessoa leva `sver`, um hash do `SecurityStamp` da conta. Os produt
 
 ### Clients OAuth (ADR-0037)
 
-- **De produto**, vinculados a um tenant: `POST/GET/PUT/DELETE /api/v1/tenants/{tenantId}/clients[/{clientId}]` e `.../rotate-secret` (`securegate:admin`). O token de `client_credentials` leva `tenant_id`, e o SDK recusa com `400` um `X-Tenant-Id` de outro tenant. Só escopos de API de produto. O tipo `authorization_code` cria client de login vinculado ao tenant (ADR-0040), recusado no tenant de plataforma.
+- **De produto**, vinculados a um tenant: `POST/GET/PUT/DELETE /api/v1/tenants/{tenantId}/clients[/{clientId}]` e `.../rotate-secret` (`securegate:admin`), também pela seção **Clients** do AdminPortal. O token de `client_credentials` leva `tenant_id`, e o SDK recusa com `400` um `X-Tenant-Id` de outro tenant. Só escopos de API de produto (`logstream`, `notificationhub`) e, em `client_credentials`, `directory:read` e `securegate:tenant-manage` (ADR-0045/0052). O tipo `authorization_code` cria client de login vinculado ao tenant (ADR-0040), recusado no tenant de plataforma.
 - **De plataforma**, sem tenant: só por `SecureGate:PlatformClients`, reconciliados pelo seed de referência (nunca no startup).
 
 ### Catálogo de permissões (ADR-0039, ADR-0043)

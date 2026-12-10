@@ -166,13 +166,13 @@ O `ClientId`/`ClientSecret` acima precisa existir no SecureGate. Há dois tipos 
 
 O `ClientSecret` vem de variável de ambiente (`SecureGate__PlatformClients__0__ClientSecret`) ou de cofre, nunca de arquivo versionado, e precisa de ao menos 32 caracteres fora de Development. A lista é a fonte da verdade: ela é reconciliada pelo **seed de referência**, que cria, atualiza e **remove** client de plataforma que saiu dela. Configuração inválida derruba o startup. Fora de Development, a lista é aplicada pelo comando `migrate` do deploy (seção 7).
 
-**Client de produto: vinculado a um tenant, registrado pela API.** É a credencial de um sistema da empresa que **consome** os produtos da plataforma, por exemplo um "Sistema de compras" que grava log. Com escopo `securegate:admin`, pelo `Secco.SecureGate.Client`:
+**Client de produto: vinculado a um tenant, registrado pelo operador.** É a credencial de um sistema da empresa que **consome** os produtos da plataforma, por exemplo um "Sistema de compras" que grava log. O caminho normal é o AdminPortal, na seção **Clients** da página do tenant: ela mostra o secret uma única vez, com botão de copiar, e só oferece o que a API aceita. A API é equivalente, com escopo `securegate:admin`, pelo `Secco.SecureGate.Client`:
 
 ```csharp
 var created = await secureGate.CreateProductClientAsync(tenantId, new ProductClientRequest
 {
     Name = "Sistema de compras",
-    Scopes = ["logstream"],          // só escopos de API de produto: logstream, notificationhub
+    Scopes = ["logstream"],          // logstream, notificationhub; e, só em client de máquina, directory:read e securegate:tenant-manage
     Roles = ["compras-writer"],      // perfis que já existem no tenant
 });
 // created.ClientId (cli_…) e created.ClientSecret — o secret aparece só aqui e na rotação

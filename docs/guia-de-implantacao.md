@@ -72,7 +72,7 @@ As quatro imagens de uma versão saem do mesmo commit, com o mesmo número. A ta
 | 0.1.0 | 0.26.0 | 0.5.0 | 0.6.0 |
 | 0.2.0 | 0.26.0 | 0.5.0 | 0.6.0 |
 | 0.3.0 | 0.27.0 | 0.5.0 | 0.6.0 |
-| 0.4.0 | 0.27.0 ou 0.27.1 (mesmo contrato; a 0.27.1 corrige dependência vulnerável) | 0.5.0 | 0.6.0 |
+| 0.4.0 | 0.27.1 (mesmo contrato da 0.27.0, com a dependência corrigida) | 0.5.0 | 0.6.0 |
 
 A release só sai se o contrato de cada serviço for idêntico ao do client publicado (o workflow
 recusa), então a correspondência é exata.
@@ -465,7 +465,7 @@ AdminPortal. O caminho usa a API do SecureGate com um client **temporário**:
    sed -i '/^BOOTSTRAP_OPERATOR_SECRET=/d' .env
    ```
 
-Daí em diante, os demais operadores e tenants se criam pelo AdminPortal.
+Daí em diante, os demais operadores, os tenants e os clients de produto se criam pelo AdminPortal. O client temporário não volta para nada disso.
 
 ## Health checks
 

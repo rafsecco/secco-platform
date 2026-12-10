@@ -21,7 +21,7 @@ Imagens do contrato do `Secco.SecureGate.Client` 0.27.0, `Secco.LogStream.Client
 
 | Plataforma (imagens) | `Secco.SecureGate.Client` | `Secco.LogStream.Client` | `Secco.NotificationHub.Client` |
 |---|---|---|---|
-| 0.4.0 | 0.27.0 | 0.5.0 | 0.6.0 |
+| 0.4.0 | 0.27.1 (mesmo contrato da 0.27.0, com a dependência corrigida) | 0.5.0 | 0.6.0 |
 
 ### AdminPortal — clients de produto pela tela (ADR-0037)
 
