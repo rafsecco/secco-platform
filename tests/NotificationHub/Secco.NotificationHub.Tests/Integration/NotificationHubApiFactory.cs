@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Secco.NotificationHub.Infrastructure;
 using Secco.SDK.Email;
+using Secco.SDK.EntityFrameworkCore.Cryptography;
 using Secco.SDK.Testing;
 
 namespace Secco.NotificationHub.Tests.Integration;
@@ -43,7 +44,8 @@ public sealed class NotificationHubApiFactory : SeccoApiFactory<Program>
 		foreach (var connectionString in new[] { GetConnectionStringFor("secco_notificationhub_alfa"), GetConnectionStringFor("secco_notificationhub_beta") })
 		{
 			await using var context = new Secco.NotificationHub.Infrastructure.Contexts.NotificationHubDbContext(
-				NotificationHubDatabaseProviderConfigurator.CreateOptions(NotificationHubDatabaseProvider.SqlServer, connectionString));
+				NotificationHubDatabaseProviderConfigurator.CreateOptions(NotificationHubDatabaseProvider.SqlServer, connectionString),
+				services.GetRequiredService<ISeccoSecretCipher>());
 			await context.Database.MigrateAsync();
 		}
 	}
@@ -61,7 +63,9 @@ public sealed class NotificationHubApiFactory : SeccoApiFactory<Program>
 			"notifications:read",
 			"notifications:write",
 			"in-app-notifications:read",
-			"in-app-notifications:write");
+			"in-app-notifications:write",
+			"notification-channels:read",
+			"notification-channels:write");
 
 		// A configuração de e-mail é validada no startup desde a issue #14 (fail-fast, ADR-0020).
 		// O envio em si nunca acontece — o ISeccoEmailSender é substituído por um fake logo abaixo —,

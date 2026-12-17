@@ -1,9 +1,13 @@
+using System.Security.Cryptography;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Secco.NotificationHub.Domain.Channels;
 using Secco.NotificationHub.Domain.InAppNotifications;
 using Secco.NotificationHub.Domain.Notifications;
 using Secco.NotificationHub.Infrastructure.Contexts;
+using Secco.NotificationHub.Infrastructure.Cryptography;
 using Secco.NotificationHub.Infrastructure.Repositories;
+using Secco.SDK.EntityFrameworkCore.Cryptography;
 using Testcontainers.PostgreSql;
 using Xunit;
 
@@ -25,6 +29,10 @@ public sealed class PostgresParityTests : IAsyncLifetime
 	/// </summary>
 	private const string PostgresImage = "postgres:15.1";
 
+	// Um só por processo: o modelo do EF fica em cache com o primeiro cifrador
+	private static readonly AesGcmSecretCipher Cipher =
+		new(RandomNumberGenerator.GetBytes(AesGcmSecretCipher.KeySizeInBytes));
+
 	private readonly PostgreSqlContainer _container = new PostgreSqlBuilder(PostgresImage).Build();
 
 	public Task InitializeAsync() => _container.StartAsync();
@@ -35,7 +43,7 @@ public sealed class PostgresParityTests : IAsyncLifetime
 		new(new DbContextOptionsBuilder<NotificationHubDbContext>()
 			.UseNpgsql(_container.GetConnectionString(),
 				npgsql => npgsql.MigrationsAssembly("Secco.NotificationHub.Migrations.Postgres"))
-			.Options);
+			.Options, Cipher);
 
 	[Fact]
 	public async Task Migrations_OnPostgres_ApplyFromScratchWithUnquotedLowercaseSchema()
@@ -79,6 +87,38 @@ public sealed class PostgresParityTests : IAsyncLifetime
 		fetched!.Status.Should().Be(NotificationStatus.Sent);
 		fetched.SentAt.Should().NotBeNull();
 	}
+
+	[Fact]
+	public async Task DestinoDeCanal_OnPostgres_MaiorUrlAceitaCabeCifradaELegadoConverge()
+	{
+		await using (var migrationContext = CreateContext())
+		{
+			await migrationContext.Database.MigrateAsync();
+		}
+
+		const string prefix = "https://hooks.example.test/";
+		var longest = prefix + new string('a', ChannelConfiguration.DestinationMaxLength - prefix.Length);
+
+		await using (var writeContext = CreateContext())
+		{
+			writeContext.ChannelConfigurations.Add(new ChannelConfiguration("teams", longest, enabled: true));
+			await writeContext.SaveChangesAsync();
+		}
+
+		// Aqui a coluna tem teto de verdade (varchar(4096)); no SQL Server ela é nvarchar(max)
+		await using var context = CreateContext();
+		(await ReadStoredAsync(context)).Should().StartWith("secco-enc:v1:");
+		(await context.ChannelConfigurations.SingleAsync()).Destination.Should().Be(longest);
+
+		await context.Database.ExecuteSqlAsync($"UPDATE tb_channel_configurations SET ds_destination = {longest}");
+
+		(await ChannelDestinationReEncryption.ConvergeAsync(context, Cipher, CancellationToken.None)).Should().Be(1);
+
+		Cipher.IsEncryptedWithActiveKey(await ReadStoredAsync(context)).Should().BeTrue();
+	}
+
+	private static Task<string> ReadStoredAsync(NotificationHubDbContext context) =>
+		context.Database.SqlQueryRaw<string>("SELECT ds_destination AS \"Value\" FROM tb_channel_configurations").SingleAsync();
 
 	[Fact]
 	public async Task Repository_OnPostgres_RoundTripsInAppNotificationCorrectly()

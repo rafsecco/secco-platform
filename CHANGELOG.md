@@ -12,6 +12,22 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## Não publicado
 
+### Imagens 0.5.0 — NotificationHub (serviço): webhook de Teams e Slack cifrado no banco — ação necessária para quem implanta
+
+Mesmos contratos da 0.4.1, sem migration, mas com **uma variável nova obrigatória** no NotificationHub. Os outros três serviços não mudaram.
+
+| Plataforma (imagens) | `Secco.SecureGate.Client` | `Secco.LogStream.Client` | `Secco.NotificationHub.Client` |
+|---|---|---|---|
+| 0.5.0 | 0.27.1 | 0.5.1 | 0.6.0 |
+
+- **Corrigido (segurança):** o endereço do webhook de Teams e Slack era gravado **em claro** no banco do tenant (`tb_channel_configurations.ds_destination`), embora a ADR-0029 exigisse cifragem e a documentação a afirmasse. O serviço de cifragem nunca foi registrado no NotificationHub, e o contexto aceitava a falta dele sem erro. Afeta todas as imagens até a 0.4.1.
+  - **Impacto:** quem lê o banco do tenant, ou um backup dele, consegue publicar mensagens no canal. A API nunca devolveu esse endereço.
+- **Ação, antes de atualizar:** defina `NotificationHub__Channels__EncryptionKey` (`openssl rand -base64 32`) no serviço **e** no `migrate`. No compose do guia é a variável `NOTIFICATIONHUB_CHANNELS_KEY`. Fora de Development e Testing, o NotificationHub **não sobe sem ela**, mesmo sem canal cadastrado. A chave entra no backup com o mesmo peso do banco.
+- **Ação, depois de atualizar:** rode o `migrate`, que cifra os endereços já gravados. Em seguida, **troque os webhooks** no Teams e no Slack e cadastre os novos, porque os backups antigos continuam com os endereços em claro.
+- **Rollback:** as versões até a 0.4.1 não leem o endereço cifrado. Ao voltar, Teams e Slack param de receber até os canais serem cadastrados de novo. E-mail e inbox não são afetados.
+- **Adicionado:** troca de chave por `NotificationHub:Channels:RetiredEncryptionKeys`.
+- **Alterado:** o limite de 2.048 do endereço conta bytes em UTF-8, e não caracteres. Só muda para URL com caractere fora do ASCII.
+
 ### Imagens 0.4.1 — correção no AdminPortal
 
 Mesmos contratos da 0.4.0, sem migration nem mudança de configuração: basta trocar a tag das quatro imagens. Só o AdminPortal mudou (seção abaixo).

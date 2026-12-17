@@ -120,7 +120,7 @@ public static class NotificationHubErrors
 		/// <param name="max">Tamanho máximo aceito.</param>
 		public static Error DestinationTooLong(int max) =>
 			Error.Validation("NotificationHub.Channel.DestinationTooLong",
-				$"O destino do canal excede o limite de {max} caracteres.");
+				$"O destino do canal excede o limite de {max} bytes.");
 
 		/// <summary>Destino não é URL absoluta. O valor recebido não é ecoado (ADR-0020).</summary>
 		public static readonly Error DestinationInvalid =

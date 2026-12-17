@@ -102,6 +102,8 @@ x-notificationhub-env: &notificationhub-env
   Secco__SecureGate__Product: "notificationhub"
   # Fila do Hangfire no banco de PLATAFORMA do produto (ADR-0015), credencial de runtime
   NotificationHub__BackgroundJobs__ConnectionString: "Server=${DB_SERVER:?};Database=secco_notificationhub_jobs;User Id=secco_nh_jobs_app;Password=${NOTIFICATIONHUB_JOBS_APP_PASSWORD:?};Encrypt=true;TrustServerCertificate=${DB_TRUST_SERVER_CERTIFICATE:-false}"
+  # Cifragem do destino de Teams/Slack no banco do tenant (ADR-0029): base64 de 32 bytes, própria
+  NotificationHub__Channels__EncryptionKey: "${NOTIFICATIONHUB_CHANNELS_KEY:?}"
   NotificationHub__Email__Host: "${SMTP_HOST:?}"
   NotificationHub__Email__Port: "${SMTP_PORT:-587}"
   NotificationHub__Email__UseStartTls: "${SMTP_USE_STARTTLS:-true}"

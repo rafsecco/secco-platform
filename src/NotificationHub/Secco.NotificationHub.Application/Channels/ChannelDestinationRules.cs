@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using Secco.SharedKernel.Results;
 
 namespace Secco.NotificationHub.Application.Channels;
@@ -28,7 +29,8 @@ public static class ChannelDestinationRules
 			return Result.Failure(NotificationHubErrors.Channels.DestinationRequired);
 		}
 
-		if (destination.Length > Domain.Channels.ChannelConfiguration.DestinationMaxLength)
+		// Em bytes: é o que determina o tamanho do texto cifrado, e a coluna tem teto (ADR-0029)
+		if (Encoding.UTF8.GetByteCount(destination) > Domain.Channels.ChannelConfiguration.DestinationMaxLength)
 		{
 			return Result.Failure(NotificationHubErrors.Channels.DestinationTooLong(
 				Domain.Channels.ChannelConfiguration.DestinationMaxLength));

@@ -1,6 +1,8 @@
+using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Secco.NotificationHub.Infrastructure.Contexts;
+using Secco.SDK.EntityFrameworkCore.Cryptography;
 
 namespace Secco.NotificationHub.Migrations.Postgres;
 
@@ -15,5 +17,7 @@ public sealed class NotificationHubPostgresDbContextFactory : IDesignTimeDbConte
 			.UseNpgsql(
 				"Host=design-time;Database=design-time",
 				npgsql => npgsql.MigrationsAssembly(typeof(NotificationHubPostgresDbContextFactory).Assembly.GetName().Name))
-			.Options);
+			.Options,
+			// Chave descartável: gerar migration não lê nem grava dado
+			new AesGcmSecretCipher(RandomNumberGenerator.GetBytes(AesGcmSecretCipher.KeySizeInBytes)));
 }

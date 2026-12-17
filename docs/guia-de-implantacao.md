@@ -243,6 +243,8 @@ ADR-0049). Cada um está descrito no [README do SecureGate](../src/SecureGate/RE
 | `Secco__Authentication__Authority` / `Audience` | Sim | URL pública do SecureGate / `secco-notificationhub`. |
 | `Secco__SecureGate__BaseUrl` / `ClientId` / `ClientSecret` | Sim | O client `notificationhub-service`. Com ela, o NotificationHub lê do SecureGate o catálogo de tenants (o banco de cada um) e as permissões por perfil, e publica o catálogo de permissões no `migrate`. Os bancos de tenant vêm do catálogo; não há connection string de tenant no NotificationHub. |
 | `Secco__SecureGate__Product` | Sim | `notificationhub`. Sem ela, o NotificationHub não sobe com a seção configurada. |
+| `NotificationHub__Channels__EncryptionKey` | Sim, mesmo sem usar Teams ou Slack | Chave que cifra o endereço dos webhooks de Teams e Slack no banco de cada tenant (ADR-0029): base64 de 32 bytes (`openssl rand -base64 32`), diferente da chave do catálogo. Vai também no `migrate`, que cifra o que estiver em claro. Sem ela, o serviço não sobe. |
+| `NotificationHub__Channels__RetiredEncryptionKeys__0` (e `__1`...) | Não | Só na troca da chave: ponha aqui a antiga e a nova em `EncryptionKey`, e rode o `migrate`, que recifra tudo com a nova. Quando ele sair `0`, retire a antiga. |
 | `NotificationHub__Email__Host` / `Port` / `UseStartTls` / `Username` / `Password` / `FromAddress` / `FromName` | Sim | SMTP do canal de e-mail (mesmo formato do SecureGate). `Provider=SendGrid` com `ApiKey` também é aceito. |
 | `NotificationHub__BackgroundJobs__VerifySchemaOnStartup` | Não (padrão `true`) | Existe para testes. Não desligue: é o que impede subir sem o schema da fila. |
 
@@ -503,12 +505,16 @@ atualização.
 Entram no backup, com o mesmo nível de proteção:
 
 - os bancos (`secco_securegate`, `secco_notificationhub_jobs` e os de tenant);
-- o `deploy/.env` (senhas, chave do catálogo, segredos dos clients);
+- o `deploy/.env` (senhas, chave do catálogo, chave dos canais, segredos dos clients);
 - o certificado de assinatura e a senha dele;
 - a pasta `deploy/data/adminportal-keys`.
 
 A chave do catálogo sem o banco não abre nada. O banco sem a chave não abre as connection strings de
 tenant (ADR-0025).
+
+O mesmo vale para a chave dos canais do NotificationHub e os webhooks de Teams e Slack. Sem ela, o
+`migrate` falha nos tenants que têm canal cadastrado. Para voltar, gere uma chave nova, apague as linhas
+de `tb_channel_configurations` no banco desses tenants e cadastre os canais de novo.
 
 ## Checklist antes de ir ao ar
 
@@ -517,7 +523,7 @@ tenant (ADR-0025).
 - [ ] Só o proxy publica porta; `KnownNetworks` igual à subnet da rede do compose.
 - [ ] `AllowedHosts` de cada serviço com o nome público dele e `localhost`.
 - [ ] Credencial de runtime do SecureGate **sem** posse do banco; a dona só no `securegate-migrate`.
-- [ ] Certificado de assinatura e chave do catálogo gerados e guardados fora do host.
+- [ ] Certificado de assinatura, chave do catálogo e chave dos canais gerados e guardados fora do host.
 - [ ] Pasta das chaves do AdminPortal com dono 1654 e modo 700.
 - [ ] `migrate` dos três serviços saiu `0`; os quatro serviços `healthy`.
 - [ ] Primeiro operador criado, e o client temporário de `bootstrap` **removido**.

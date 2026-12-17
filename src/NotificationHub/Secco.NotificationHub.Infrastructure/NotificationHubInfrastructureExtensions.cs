@@ -1,15 +1,18 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Secco.NotificationHub.Application;
 using Secco.NotificationHub.Application.InAppNotifications;
 using Secco.NotificationHub.Application.Notifications;
 using Secco.NotificationHub.Infrastructure.BackgroundJobs;
 using Secco.NotificationHub.Infrastructure.Contexts;
+using Secco.NotificationHub.Infrastructure.Cryptography;
 using Secco.NotificationHub.Infrastructure.Email;
 using Secco.NotificationHub.Infrastructure.Repositories;
 using Secco.SDK.AspNetCore.Extensions;
 using Secco.SDK.AspNetCore.Tenancy;
+using Secco.SDK.EntityFrameworkCore.Cryptography;
 using Secco.SDK.EntityFrameworkCore.Migrations;
 using Secco.SDK.EntityFrameworkCore.Seeding;
 using Secco.SecureGate.Client.Permissions;
@@ -46,13 +49,32 @@ public static class NotificationHubInfrastructureExtensions
 		// seção de configuração continua sendo NotificationHub:Email, sem quebra.
 		services.AddSeccoEmail("NotificationHub:Email");
 
+		// Cifragem em repouso do destino dos canais externos (ADR-0029, item 7). O cifrador vem do
+		// SDK; a política de chave é do produto: embutida só em Development/Testing e, fora deles,
+		// obrigatória. Ler .Value dispara o validador também no `migrate`, que não inicia o host.
+		services.AddOptions<ChannelEncryptionOptions>()
+			.BindConfiguration(ChannelEncryptionOptions.SectionKey)
+			.ValidateOnStart();
+		services.TryAddSingleton<IValidateOptions<ChannelEncryptionOptions>, ChannelEncryptionOptionsValidator>();
+		services.TryAddSingleton<ISeccoSecretCipher>(serviceProvider =>
+		{
+			var encryption = serviceProvider.GetRequiredService<IOptions<ChannelEncryptionOptions>>().Value;
+
+			return AesGcmSecretCipher.FromBase64Keys(
+				string.IsNullOrWhiteSpace(encryption.EncryptionKey)
+					// Só alcançável em Development/Testing: nos demais o validador já lançou
+					? ChannelEncryptionOptions.DevelopmentEncryptionKey
+					: encryption.EncryptionKey,
+				encryption.RetiredEncryptionKeys);
+		});
+
 		// Processo controlado (ADR-0038) e migração do tenant novo no primeiro uso
 		services.AddScoped<ISeccoDatabaseMigrator, NotificationHubTenantMigrator>();
 		services.AddSeccoTenantMigrations((serviceProvider, connectionString) =>
 			// Sem interceptor: este contexto só serve para migrar
 			new NotificationHubDbContext(NotificationHubDatabaseProviderConfigurator.CreateOptions(
 				serviceProvider.GetRequiredService<IOptions<NotificationHubDatabaseOptions>>().Value.Provider,
-				connectionString)));
+				connectionString), serviceProvider.GetRequiredService<ISeccoSecretCipher>()));
 
 		services.AddDbContext<NotificationHubDbContext>((serviceProvider, options) =>
 		{

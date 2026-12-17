@@ -14,11 +14,9 @@ namespace Secco.NotificationHub.Infrastructure.Contexts;
 /// </summary>
 public sealed class NotificationHubDbContext(
 	DbContextOptions<NotificationHubDbContext> options,
-	ISeccoSecretCipher? secretCipher = null)
+	ISeccoSecretCipher secretCipher)
 	: SeccoDbContext(options)
 {
-	private readonly ISeccoSecretCipher? _secretCipher = secretCipher;
-
 	/// <summary>Entregas rastreadas por canal externo (tabela <c>tb_notifications</c>).</summary>
 	public DbSet<Notification> Notifications => Set<Notification>();
 
@@ -35,16 +33,15 @@ public sealed class NotificationHubDbContext(
 
 		modelBuilder.ApplyConfigurationsFromAssembly(typeof(NotificationHubDbContext).Assembly);
 
-		// Cifragem em repouso do destino (ADR-0025/0029). O cipher é opcional para que as
-		// ferramentas de design-time do EF (migrations) construam o contexto sem container;
-		// no runtime ele é sempre injetado. O domínio segue puro: quem cifra é o converter.
-		if (_secretCipher is { } cipher)
-		{
-			modelBuilder.Entity<ChannelConfiguration>()
-				.Property(configuration => configuration.Destination)
-				.HasConversion(
-					plaintext => cipher.Encrypt(plaintext),
-					stored => cipher.Decrypt(stored));
-		}
+		// Cifragem em repouso do destino (ADR-0025/0029). O cifrador é OBRIGATÓRIO no construtor:
+		// quando era opcional, faltou registrá-lo e o segredo foi gravado em claro sem erro nenhum.
+		// O modelo do EF fica em cache com o cifrador do primeiro contexto, então todo contexto do
+		// processo recebe o mesmo singleton. O domínio segue puro: quem cifra é o converter.
+		var cipher = secretCipher;
+		modelBuilder.Entity<ChannelConfiguration>()
+			.Property(configuration => configuration.Destination)
+			.HasConversion(
+				plaintext => cipher.Encrypt(plaintext),
+				stored => cipher.Decrypt(stored));
 	}
 }

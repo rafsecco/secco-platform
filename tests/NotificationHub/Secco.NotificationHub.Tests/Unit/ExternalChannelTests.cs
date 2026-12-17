@@ -66,6 +66,17 @@ public class ExternalChannelTests
 			.Should().Be(NotificationHubErrors.Channels.DestinationHostNotAllowed);
 
 	[Fact]
+	public void Destination_WhenUtf8BytesExceedTheLimit_IsRefused()
+	{
+		// 1.500 caracteres, 3.000 bytes: dentro do limite por caractere, mas cifrado não caberia na
+		// coluna do PostgreSQL — viraria 500 no banco em vez de 400 na validação.
+		var destination = "https://hooks.example.test/" + new string('é', 1_500);
+
+		ChannelDestinationRules.Validate(destination).Error
+			.Should().Be(NotificationHubErrors.Channels.DestinationTooLong(2_048));
+	}
+
+	[Fact]
 	public void TeamsProvider_TranslatesToAdaptiveCard()
 	{
 		var payload = JsonSerializer.Serialize(
