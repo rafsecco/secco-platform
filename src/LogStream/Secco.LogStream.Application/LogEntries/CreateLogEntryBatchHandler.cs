@@ -5,10 +5,8 @@ using Secco.SharedKernel.Results;
 namespace Secco.LogStream.Application.LogEntries;
 
 /// <summary>
-/// Ingestão em lote: valida todos os itens antes de enfileirar qualquer um (tudo-ou-nada
-/// na validação). Se a fila encher no meio do enfileiramento, a falha é reportada e o
-/// chamador reenvia o lote inteiro — logs duplicados são preferíveis a logs perdidos
-/// (idempotência de escrita está no backlog de ADRs).
+/// Ingestão em lote, tudo-ou-nada na validação e no enfileiramento: sem espaço para o lote
+/// inteiro, nenhum item entra, e o chamador que o repete não duplica registro (ADR-0034).
 /// </summary>
 public sealed class CreateLogEntryBatchHandler(ILogIngestionQueue queue, LogStreamIngestionOptions options)
 {
@@ -23,9 +21,9 @@ public sealed class CreateLogEntryBatchHandler(ILogIngestionQueue queue, LogStre
 			return Result.Failure<IReadOnlyList<Guid>>(LogStreamErrors.LogEntries.BatchEmpty);
 		}
 
-		if (commands.Count > options.MaxBatchSize)
+		if (commands.Count > options.EffectiveMaxBatchSize)
 		{
-			return Result.Failure<IReadOnlyList<Guid>>(LogStreamErrors.LogEntries.BatchTooLarge(options.MaxBatchSize));
+			return Result.Failure<IReadOnlyList<Guid>>(LogStreamErrors.LogEntries.BatchTooLarge(options.EffectiveMaxBatchSize));
 		}
 
 		foreach (var command in commands)
@@ -38,25 +36,17 @@ public sealed class CreateLogEntryBatchHandler(ILogIngestionQueue queue, LogStre
 			}
 		}
 
-		var ids = new List<Guid>(commands.Count);
-
-		foreach (var command in commands)
-		{
-			var logEntry = new LogEntry(
+		var logEntries = commands
+			.Select(command => new LogEntry(
 				command.Level, command.Message!, command.StackTrace, command.CorrelationId,
-				command.ServiceName, command.Category);
-			var outcome = queue.TryEnqueue(logEntry);
+				command.ServiceName, command.Category))
+			.ToList();
 
-			if (outcome != EnqueueOutcome.Enqueued)
-			{
-				return Result.Failure<IReadOnlyList<Guid>>(outcome == EnqueueOutcome.QueueFull
-					? LogStreamErrors.Ingestion.QueueFull
-					: LogStreamErrors.Ingestion.TenantNotResolved);
-			}
-
-			ids.Add(logEntry.Id);
-		}
-
-		return ids;
+		return queue.TryEnqueueBatch(logEntries) switch
+		{
+			EnqueueOutcome.Enqueued => logEntries.ConvertAll(logEntry => logEntry.Id),
+			EnqueueOutcome.QueueFull => Result.Failure<IReadOnlyList<Guid>>(LogStreamErrors.Ingestion.QueueFull),
+			_ => Result.Failure<IReadOnlyList<Guid>>(LogStreamErrors.Ingestion.TenantNotResolved),
+		};
 	}
 }

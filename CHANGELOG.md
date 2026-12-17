@@ -12,6 +12,18 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## Não publicado
 
+### Imagens 0.5.1 — LogStream (serviço): lote entra inteiro na fila ou não entra
+
+Mesmos contratos da 0.5.0, sem migration nem configuração nova: basta trocar a tag das quatro imagens. Quem vem da 0.4.1 ou anterior segue antes as ações da 0.5.0, abaixo.
+
+| Plataforma (imagens) | `Secco.SecureGate.Client` | `Secco.LogStream.Client` | `Secco.NotificationHub.Client` |
+|---|---|---|---|
+| 0.5.1 | 0.27.1 | 0.5.1 | 0.6.0 |
+
+- **Corrigido:** `POST /api/v1/log-entries/batch` e `POST /api/v1/log-processes/{id}/details/batch` enfileiravam item a item. Se a fila enchesse no meio, a resposta era `503`, mas os itens que já tinham entrado eram gravados, e quem repetisse o lote os duplicava. Agora, com `503`, nenhum item entrou.
+- **Alterado:** lote maior que `LogStream:Ingestion:QueueCapacity` responde `400`, porque nunca caberia. Com os valores padrão (lote de 500, fila de 10.000), nada muda.
+- **Continua valendo:** o `202` confirma a entrada na fila, não a gravação. Quem perde a resposta por falha de rede e repete o lote ainda duplica (ADR-0034).
+
 ### Imagens 0.5.0 — NotificationHub (serviço): webhook de Teams e Slack cifrado no banco — ação necessária para quem implanta
 
 Mesmos contratos da 0.4.1, sem migration, mas com **uma variável nova obrigatória** no NotificationHub. Os outros três serviços não mudaram.

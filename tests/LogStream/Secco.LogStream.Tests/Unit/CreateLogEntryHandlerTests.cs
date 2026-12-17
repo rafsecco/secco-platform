@@ -25,6 +25,18 @@ public class CreateLogEntryHandlerTests
 			return outcome;
 		}
 
+		public EnqueueOutcome TryEnqueueBatch(IReadOnlyList<LogEntry> logEntries)
+		{
+			if (outcome == EnqueueOutcome.Enqueued)
+			{
+				Enqueued.AddRange(logEntries);
+			}
+
+			return outcome;
+		}
+
+		public EnqueueOutcome TryEnqueueBatch(IReadOnlyList<LogProcessDetail> details) => outcome;
+
 		public EnqueueOutcome TryEnqueue(LogProcess logProcess) => outcome;
 
 		public EnqueueOutcome TryEnqueue(LogProcessDetail detail) => outcome;

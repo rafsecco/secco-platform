@@ -48,7 +48,7 @@ public sealed class CreateLogProcessDetailHandler(ILogIngestionQueue queue, LogS
 		};
 	}
 
-	/// <summary>Executa o caso de uso para um lote de details (validação tudo-ou-nada).</summary>
+	/// <summary>Executa o caso de uso para um lote de details (tudo-ou-nada na validação e no enfileiramento, ADR-0034).</summary>
 	/// <param name="logProcessId">Processo pai (da rota).</param>
 	/// <param name="commands">Itens do lote.</param>
 	public Result<IReadOnlyList<Guid>> HandleBatch(Guid logProcessId, IReadOnlyList<CreateLogProcessDetailCommand> commands)
@@ -60,9 +60,9 @@ public sealed class CreateLogProcessDetailHandler(ILogIngestionQueue queue, LogS
 			return Result.Failure<IReadOnlyList<Guid>>(LogStreamErrors.LogEntries.BatchEmpty);
 		}
 
-		if (commands.Count > options.MaxBatchSize)
+		if (commands.Count > options.EffectiveMaxBatchSize)
 		{
-			return Result.Failure<IReadOnlyList<Guid>>(LogStreamErrors.LogEntries.BatchTooLarge(options.MaxBatchSize));
+			return Result.Failure<IReadOnlyList<Guid>>(LogStreamErrors.LogEntries.BatchTooLarge(options.EffectiveMaxBatchSize));
 		}
 
 		foreach (var command in commands)
@@ -75,24 +75,16 @@ public sealed class CreateLogProcessDetailHandler(ILogIngestionQueue queue, LogS
 			}
 		}
 
-		var ids = new List<Guid>(commands.Count);
+		var details = commands
+			.Select(command => new LogProcessDetail(logProcessId, command.Level, command.Message!, command.StackTrace, command.CorrelationId))
+			.ToList();
 
-		foreach (var command in commands)
+		return queue.TryEnqueueBatch(details) switch
 		{
-			var detail = new LogProcessDetail(logProcessId, command.Level, command.Message!, command.StackTrace, command.CorrelationId);
-			var outcome = queue.TryEnqueue(detail);
-
-			if (outcome != EnqueueOutcome.Enqueued)
-			{
-				return Result.Failure<IReadOnlyList<Guid>>(outcome == EnqueueOutcome.QueueFull
-					? LogStreamErrors.Ingestion.QueueFull
-					: LogStreamErrors.Ingestion.TenantNotResolved);
-			}
-
-			ids.Add(detail.Id);
-		}
-
-		return ids;
+			EnqueueOutcome.Enqueued => details.ConvertAll(detail => detail.Id),
+			EnqueueOutcome.QueueFull => Result.Failure<IReadOnlyList<Guid>>(LogStreamErrors.Ingestion.QueueFull),
+			_ => Result.Failure<IReadOnlyList<Guid>>(LogStreamErrors.Ingestion.TenantNotResolved),
+		};
 	}
 
 	private static Result Validate(CreateLogProcessDetailCommand command, LogStreamIngestionOptions options) =>

@@ -29,6 +29,13 @@ public interface ILogIngestionQueue
 	/// <param name="logEntry">Registro a persistir de forma assíncrona.</param>
 	EnqueueOutcome TryEnqueue(LogEntry logEntry);
 
+	/// <summary>
+	/// Tenta enfileirar um lote de logs, <b>inteiro ou nada</b> (ADR-0034): recusado, nenhum item
+	/// fica na fila, e quem repete o lote não duplica registro. Nunca bloqueia.
+	/// </summary>
+	/// <param name="logEntries">Registros a persistir de forma assíncrona, na ordem.</param>
+	EnqueueOutcome TryEnqueueBatch(IReadOnlyList<LogEntry> logEntries);
+
 	/// <summary>Tenta enfileirar um processo. Nunca bloqueia.</summary>
 	/// <param name="logProcess">Processo a persistir de forma assíncrona.</param>
 	EnqueueOutcome TryEnqueue(LogProcess logProcess);
@@ -36,6 +43,10 @@ public interface ILogIngestionQueue
 	/// <summary>Tenta enfileirar um detail de processo. Nunca bloqueia.</summary>
 	/// <param name="detail">Detail a persistir de forma assíncrona.</param>
 	EnqueueOutcome TryEnqueue(LogProcessDetail detail);
+
+	/// <summary>Tenta enfileirar um lote de details, <b>inteiro ou nada</b> (ADR-0034). Nunca bloqueia.</summary>
+	/// <param name="details">Details a persistir de forma assíncrona, na ordem.</param>
+	EnqueueOutcome TryEnqueueBatch(IReadOnlyList<LogProcessDetail> details);
 
 	/// <summary>Tenta enfileirar um registro de chamada de API. Nunca bloqueia.</summary>
 	/// <param name="apiCallLog">Registro a persistir de forma assíncrona.</param>

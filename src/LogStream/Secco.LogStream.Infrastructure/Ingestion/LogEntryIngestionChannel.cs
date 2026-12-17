@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Secco.LogStream.Application;
@@ -63,7 +64,8 @@ internal sealed record ApiCallLogWorkItem(Guid TenantId, ApiCallLog ApiCallLog) 
 /// <summary>
 /// Canal <b>bounded</b> compartilhado entre a fila (escrita, escopo de request) e o worker
 /// (leitura). Capacidade limitada é defesa de DoS/OOM (ADR-0020): cheio → <c>TryWrite</c>
-/// falha e a API responde 503, nunca perde log silenciosamente.
+/// falha e a API responde 503, nunca perde log silenciosamente. Toda escrita passa por
+/// <see cref="TryWrite"/>, que aceita o conjunto inteiro ou nada.
 /// </summary>
 internal sealed class LogEntryIngestionChannel(LogStreamIngestionOptions options)
 {
@@ -74,7 +76,31 @@ internal sealed class LogEntryIngestionChannel(LogStreamIngestionOptions options
 			SingleReader = true,
 		});
 
-	public ChannelWriter<IngestionWorkItem> Writer => _channel.Writer;
+	private readonly Lock _writeLock = new();
 
 	public ChannelReader<IngestionWorkItem> Reader => _channel.Reader;
+
+	/// <summary>Enfileira todos os itens, na ordem, ou nenhum se não couberem. Nunca bloqueia à espera de vaga.</summary>
+	/// <param name="workItems">Itens a enfileirar juntos.</param>
+	public bool TryWrite(IReadOnlyList<IngestionWorkItem> workItems)
+	{
+		// Sob a trava só o leitor mexe na fila, e ele só abre espaço: o que coube na conta cabe na escrita
+		lock (_writeLock)
+		{
+			if (workItems.Count > options.QueueCapacity - _channel.Reader.Count)
+			{
+				return false;
+			}
+
+			foreach (var workItem in workItems)
+			{
+				if (!_channel.Writer.TryWrite(workItem))
+				{
+					throw new UnreachableException("A fila de ingestão recusou um item depois de reservar espaço para ele.");
+				}
+			}
+
+			return true;
+		}
+	}
 }

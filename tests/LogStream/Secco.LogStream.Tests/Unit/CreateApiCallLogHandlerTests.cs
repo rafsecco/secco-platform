@@ -18,6 +18,10 @@ public class CreateApiCallLogHandlerTests
 
 		public EnqueueOutcome TryEnqueue(LogEntry logEntry) => EnqueueOutcome.Enqueued;
 
+		public EnqueueOutcome TryEnqueueBatch(IReadOnlyList<LogEntry> logEntries) => EnqueueOutcome.Enqueued;
+
+		public EnqueueOutcome TryEnqueueBatch(IReadOnlyList<LogProcessDetail> details) => EnqueueOutcome.Enqueued;
+
 		public EnqueueOutcome TryEnqueue(LogProcess logProcess) => EnqueueOutcome.Enqueued;
 
 		public EnqueueOutcome TryEnqueue(LogProcessDetail detail) => EnqueueOutcome.Enqueued;

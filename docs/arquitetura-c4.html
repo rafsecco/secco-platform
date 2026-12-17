@@ -178,7 +178,7 @@ a.n:hover .s{filter:brightness(1.12)}
 <li>Com vaga, a resposta é <b>202</b>. Com a fila cheia, é <b>503</b>, e quem chamou decide repetir. A capacidade padrão é de 10.000 itens.</li>
 <li>O serviço de gravação lê um item por vez, abre um escopo novo e restaura o tenant. Cada tipo de item sabe em que repositório se gravar.</li>
 <li>Se a gravação falhar, o erro vai para o log do próprio serviço e o item é descartado, sem nova tentativa.</li>
-<li>Num lote, a fila pode encher no meio. Os itens que já entraram serão gravados, e quem repetir o lote inteiro os duplica.</li>
+<li>Um lote entra inteiro ou não entra. Com <b>503</b>, nenhum item ficou na fila, e repetir o lote não duplica registro.</li>
 </ol>
 <h3>Arquivos, a partir de src/</h3><div class="files" data-f="ing"></div>
 </section>

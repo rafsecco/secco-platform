@@ -31,6 +31,13 @@ public sealed class LogStreamIngestionOptions
 	/// <summary>Capacidade da fila de ingestão em memória (default 10.000). Cheia → 503.</summary>
 	public int QueueCapacity { get; set; } = 10_000;
 
+	/// <summary>
+	/// Limite que vale para um lote: <see cref="MaxBatchSize"/>, sem passar da capacidade da fila.
+	/// O lote entra inteiro ou não entra; maior que a fila, ele nunca caberia, e o chamador
+	/// repetiria para sempre um <c>503</c> que deveria ser <c>400</c>.
+	/// </summary>
+	public int EffectiveMaxBatchSize => Math.Min(MaxBatchSize, QueueCapacity);
+
 	/// <summary>Tamanho máximo da URL de uma chamada de API (default 2048).</summary>
 	public int MaxUrlLength { get; set; } = 2_048;
 

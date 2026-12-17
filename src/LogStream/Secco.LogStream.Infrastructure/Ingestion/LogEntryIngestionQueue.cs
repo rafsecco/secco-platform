@@ -17,38 +17,52 @@ internal sealed class LogEntryIngestionQueue(LogEntryIngestionChannel channel, I
 	{
 		ArgumentNullException.ThrowIfNull(logEntry);
 
-		return Enqueue(tenantId => new LogEntryWorkItem(tenantId, logEntry));
+		return Enqueue(tenantId => [new LogEntryWorkItem(tenantId, logEntry)]);
+	}
+
+	public EnqueueOutcome TryEnqueueBatch(IReadOnlyList<LogEntry> logEntries)
+	{
+		ArgumentNullException.ThrowIfNull(logEntries);
+
+		return Enqueue(tenantId => [.. logEntries.Select(logEntry => new LogEntryWorkItem(tenantId, logEntry))]);
 	}
 
 	public EnqueueOutcome TryEnqueue(LogProcess logProcess)
 	{
 		ArgumentNullException.ThrowIfNull(logProcess);
 
-		return Enqueue(tenantId => new LogProcessWorkItem(tenantId, logProcess));
+		return Enqueue(tenantId => [new LogProcessWorkItem(tenantId, logProcess)]);
 	}
 
 	public EnqueueOutcome TryEnqueue(LogProcessDetail detail)
 	{
 		ArgumentNullException.ThrowIfNull(detail);
 
-		return Enqueue(tenantId => new LogProcessDetailWorkItem(tenantId, detail));
+		return Enqueue(tenantId => [new LogProcessDetailWorkItem(tenantId, detail)]);
+	}
+
+	public EnqueueOutcome TryEnqueueBatch(IReadOnlyList<LogProcessDetail> details)
+	{
+		ArgumentNullException.ThrowIfNull(details);
+
+		return Enqueue(tenantId => [.. details.Select(detail => new LogProcessDetailWorkItem(tenantId, detail))]);
 	}
 
 	public EnqueueOutcome TryEnqueue(ApiCallLog apiCallLog)
 	{
 		ArgumentNullException.ThrowIfNull(apiCallLog);
 
-		return Enqueue(tenantId => new ApiCallLogWorkItem(tenantId, apiCallLog));
+		return Enqueue(tenantId => [new ApiCallLogWorkItem(tenantId, apiCallLog)]);
 	}
 
-	private EnqueueOutcome Enqueue(Func<Guid, IngestionWorkItem> workItemFactory)
+	private EnqueueOutcome Enqueue(Func<Guid, IReadOnlyList<IngestionWorkItem>> workItemsFactory)
 	{
 		if (tenantContext.TenantId is not { } tenantId)
 		{
 			return EnqueueOutcome.TenantNotResolved;
 		}
 
-		return channel.Writer.TryWrite(workItemFactory(tenantId))
+		return channel.TryWrite(workItemsFactory(tenantId))
 			? EnqueueOutcome.Enqueued
 			: EnqueueOutcome.QueueFull;
 	}
