@@ -74,6 +74,7 @@ As quatro imagens de uma versão saem do mesmo commit, com o mesmo número. A ta
 | 0.3.0 | 0.27.0 | 0.5.0 | 0.6.0 |
 | 0.4.0 | 0.27.1 (mesmo contrato da 0.27.0, com a dependência corrigida) | 0.5.1 (mesmo contrato da 0.5.0) | 0.6.0 |
 | 0.4.1 | 0.27.1 | 0.5.1 | 0.6.0 |
+| 0.5.0 | 0.27.1 | 0.5.1 | 0.6.0 |
 
 A release só sai se o contrato de cada serviço for idêntico ao do client publicado (o workflow
 recusa), então a correspondência é exata.
@@ -483,7 +484,8 @@ Os dois são anônimos. O healthcheck chama `http://127.0.0.1:8080/health/ready`
 Atualizar é trocar a tag:
 
 ```bash
-# .env: SECCO_VERSION=0.4.0 → 0.4.1  (leia antes o CHANGELOG da versão)
+# .env: SECCO_VERSION=0.4.1 → 0.5.0  (leia antes o CHANGELOG da versão: a 0.5.0 exige
+# NOTIFICATIONHUB_CHANNELS_KEY no .env)
 docker compose pull
 docker compose run --rm securegate-migrate
 docker compose up -d securegate
