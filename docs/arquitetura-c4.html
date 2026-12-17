@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Arquitetura C4 da Secco Platform</title>
+<meta name="claude:search" content="Diagramas de arquitetura da Secco Platform no modelo C4: contexto, containers, componentes dos quatro serviços e código de quatro trechos centrais. A pessoa clica numa caixa para descer de nível e passa o mouse para destacar as relações. Página branca com caixas azuis e tabelas que ligam cada componente ao código. Também: C4 model, system context, container diagram, component diagram.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#12161c);--ink:light-dark(#10202f,#e6ebf0);--mute:light-dark(#4d5b69,#a3b0bd);--line:light-dark(#cfd8e0,#333e4a);
+--edge:light-dark(#4a5866,#a9b6c3);--hot:light-dark(#c2260c,#ff8a70);--link:light-dark(#0f5aa6,#7db8f2);
+--person:#08427b;--system:#0f5aa6;--box:#2a75bb;--comp:light-dark(#9cc8f3,#85bbf0);--ext:#66717d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:68px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+header,nav,section,footer{padding-inline:max(16px,calc((100vw - 1400px)/2),3vw)}
+header{background:var(--person);color:#fff;padding-block:clamp(24px,3vw,40px)}
+h1{font-size:clamp(32px,4vw,46px);line-height:1.05;margin:0 0 12px;text-wrap:balance}
+header p{margin:0;max-width:68ch;font-size:17px}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;overflow-x:auto}
+nav a{flex:none;padding:13px 12px;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
+nav a:hover{color:var(--link);text-decoration:underline}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+section{padding-block:clamp(28px,3.5vw,52px)}
+section+section{border-top:1px solid var(--line)}
+h2{font-size:clamp(26px,3vw,34px);line-height:1.1;margin:0 0 10px}
+h3{font-size:18px;margin:28px 0 6px}
+section>p{max-width:70ch;margin:0 0 10px}
+figure{margin:20px 0 0}
+figcaption{color:var(--mute);font-size:15px;max-width:80ch;margin-top:10px}
+.scroll{overflow-x:auto}
+svg{display:block;margin-inline:auto;font-family:inherit}
+.key{display:flex;flex-wrap:wrap;gap:8px 20px;margin:16px 0 0;padding:0;list-style:none;font-size:14px}
+.key li{display:flex;align-items:center;gap:8px}
+.key i{width:26px;height:16px;border-radius:3px;flex:none}
+.key svg{margin:0}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:start;vertical-align:top;padding:10px 16px 10px 0;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-weight:600;font-size:14px}
+td:first-child{font-weight:600;width:22%}td:last-child{width:34%}
+code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:break-word;display:block}
+footer{border-top:1px solid var(--line);padding-block:24px 40px;color:var(--mute);font-size:15px}
+footer p{max-width:75ch;margin:0}
+ol{max-width:80ch;margin:8px 0 0;padding-inline-start:24px}ol li+li{margin-top:6px}
+.files code{margin-top:2px}
+/* diagramas */
+.n.code .s{fill:var(--bg);stroke:var(--box);stroke-width:1.5}.n.code .hd{fill:var(--comp);stroke:var(--box);stroke-width:1.5}
+.n.code text{fill:#06233f}.n.code .nm{font-size:15.5px}.n.code .mb{fill:var(--ink);font:12.5px ui-monospace,Consolas,monospace;white-space:pre}
+.e.impl path{stroke-dasharray:4 4}.tri{fill:var(--bg);stroke:var(--edge);stroke-width:1.3}
+.n text{fill:#fff}.n .nm{font-weight:700;font-size:17px}.n .tc{font-size:13px;opacity:.92}.n .ds{font-size:14px}
+.n .go{font-size:13px;font-weight:600;text-decoration:underline}
+.n.component text{fill:#06233f}
+.n.person .s{fill:var(--person)}.n.system .s{fill:var(--system)}.n.container .s,.n.db .s{fill:var(--box)}
+.n.component .s{fill:var(--comp)}.n.external .s{fill:var(--ext)}
+.n .lid{fill:none;stroke:#fff;stroke-opacity:.65}
+a.n:hover .s{filter:brightness(1.12)}
+.b rect{fill:none;stroke:var(--mute);stroke-dasharray:8 6;stroke-width:1.5}
+.b text{fill:var(--ink);font-size:15px;font-weight:700}.b .tc{font-weight:400;fill:var(--mute);font-size:13px}
+.e path{fill:none;stroke:var(--edge);stroke-width:1.7}.e.async path{stroke-dasharray:7 5}
+.e text{fill:var(--ink);font-size:13.5px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round}
+.e .tc{fill:var(--mute);font-size:12.5px}
+.hl .e{opacity:.16}.hl .e.on{opacity:1}.hl .e.on path{stroke:var(--hot);stroke-width:2.6}
+.ah{fill:var(--edge)}
+@media(max-width:700px){table{font-size:14px}thead{display:none}tr{display:block;padding:12px 0;border-bottom:1px solid var(--line)}td,td:first-child,td:last-child{display:block;width:auto;border:0;padding:2px 0}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+<h1>Arquitetura da Secco Platform</h1>
+<p>Quatro serviços que se implantam separados, um emissor único de tokens e, nos produtos que guardam dado de negócio, um banco por tenant. Os diagramas seguem o modelo C4, do contexto ao código.</p>
+</header>
+<nav aria-label="Níveis">
+<a href="#contexto">1. Contexto</a><a href="#containers">2. Containers</a><a href="#securegate">3. SecureGate</a><a href="#logstream">3. LogStream</a><a href="#notificationhub">3. NotificationHub</a><a href="#adminportal">3. AdminPortal</a><a href="#tokens">4. Tokens</a><a href="#isolamento">4. Isolamento</a><a href="#ingestao">4. Ingestão</a><a href="#jobs">4. Jobs</a>
+</nav>
+
+<section id="contexto">
+<h2>Nível 1: contexto</h2>
+<p>Quem usa a plataforma e com que sistemas ela conversa. Cada instalação pertence à empresa que a adotou, que também a opera.</p>
+<ul class="key" aria-label="Legenda">
+<li><i style="background:var(--person)"></i>Pessoa</li><li><i style="background:var(--system)"></i>Sistema</li><li><i style="background:var(--box)"></i>Container</li><li><i style="background:var(--comp)"></i>Componente</li><li><i style="background:var(--ext)"></i>Sistema externo</li>
+<li><svg width="40" height="10" aria-hidden="true"><path d="M0 5H40" stroke="var(--edge)" stroke-width="2"/></svg>Chamada direta</li>
+<li><svg width="40" height="10" aria-hidden="true"><path d="M0 5H40" stroke="var(--edge)" stroke-width="2" stroke-dasharray="7 5"/></svg>Assíncrona</li>
+</ul>
+<figure><div class="scroll" data-d="ctx"></div>
+<figcaption>A seta aponta de quem inicia para quem recebe. Caixas com link descem um nível; passar o mouse numa caixa destaca as relações dela.</figcaption></figure>
+</section>
+
+<section id="containers">
+<h2>Nível 2: containers</h2>
+<p>O que roda e onde o dado fica. Os serviços só se falam por HTTP, com clients gerados do contrato OpenAPI de cada produto.</p>
+<figure><div class="scroll" data-d="cont"></div>
+<figcaption>Fora do desenho: na implantação de referência, um proxy Caddy termina o TLS na frente dos quatro serviços, e cada serviço com banco roda antes uma tarefa <b>migrate</b>, com a mesma imagem. Todo e-mail sai por SMTP ou pela API do SendGrid, conforme a configuração.</figcaption></figure>
+<h3>Onde está no código</h3><div data-t="cont"></div>
+</section>
+
+<section id="securegate">
+<h2>Nível 3: SecureGate</h2>
+<p>O único emissor de tokens. Guarda tenants, pessoas, perfis e o catálogo cifrado das connection strings que os outros produtos usam.</p>
+<figure><div class="scroll" data-d="sg"></div>
+<figcaption>Toda consulta passa pelo escopo de tenant da requisição: sem escopo declarado, nenhuma linha aparece, e o banco repete a regra com Row-Level Security.</figcaption></figure>
+<h3>Onde está no código</h3><div data-t="sg"></div>
+</section>
+
+<section id="logstream">
+<h2>Nível 3: LogStream</h2>
+<p>Dois caminhos de escrita, de propósito. Log comum entra numa fila em memória e responde na hora; a trilha de auditoria só responde depois de gravada.</p>
+<figure><div class="scroll" data-d="ls"></div>
+<figcaption>Com a fila cheia, a requisição de log é recusada em vez de esperar. A trilha nunca passa pela fila, para um registro obrigatório não se perder.</figcaption></figure>
+<h3>Onde está no código</h3><div data-t="ls"></div>
+</section>
+
+<section id="notificationhub">
+<h2>Nível 3: NotificationHub</h2>
+<p>Uma chamada despacha para vários canais. A caixa in-app é gravada na hora; e-mail, Teams e Slack viram jobs com nova tentativa automática.</p>
+<figure><div class="scroll" data-d="nh"></div>
+<figcaption>A fila do Hangfire vive num banco próprio da plataforma. Cada job leva o tenant, restaurado antes da execução, e por isso grava no banco certo.</figcaption></figure>
+<h3>Onde está no código</h3><div data-t="nh"></div>
+</section>
+
+<section id="adminportal">
+<h2>Nível 3: AdminPortal</h2>
+<p>O console de operação da instalação. Não tem domínio nem banco: toda ação é uma chamada a outro produto em nome do operador.</p>
+<figure><div class="scroll" data-d="ap"></div>
+<figcaption>Os tokens do operador ficam no servidor, e o navegador só recebe um cookie. O cofre é em memória: recriar o container desconecta quem estiver usando.</figcaption></figure>
+<h3>Onde está no código</h3><div data-t="ap"></div>
+</section>
+
+<section id="tokens">
+<h2>Nível 4: emissão e troca de tokens</h2>
+<p>Um endpoint só, com quatro caminhos. O OpenIddict valida antes a credencial, o PKCE, o code e o token de entrada; o código daqui decide quem recebe o quê.</p>
+<ul class="key" aria-label="Legenda do nível 4">
+<li><svg width="40" height="12" aria-hidden="true"><path d="M0 6H28" stroke="var(--edge)" stroke-width="2"/><path d="M28 1L39 6L28 11z" fill="var(--edge)" stroke="var(--edge)"/></svg>Chama ou usa</li>
+<li><svg width="40" height="12" aria-hidden="true"><path d="M0 6H28" stroke="var(--edge)" stroke-width="2" stroke-dasharray="4 4"/><path d="M28 1L39 6L28 11z" fill="var(--bg)" stroke="var(--edge)"/></svg>Implementa a interface</li>
+<li><svg width="40" height="12" aria-hidden="true"><path d="M0 6H28" stroke="var(--edge)" stroke-width="2"/><path d="M28 1L39 6L28 11z" fill="var(--bg)" stroke="var(--edge)"/></svg>Herda da classe</li>
+</ul>
+<figure><div class="scroll" data-d="tk"></div>
+<figcaption>Cada método lista o que entra no token que ele emite. Os números nas setas dão a ordem principal dentro de cada caminho.</figcaption></figure>
+<h3>Como funciona</h3>
+<ol>
+<li><b>Máquina.</b> Client de produto recebe o tenant do próprio vínculo, se o tenant estiver ativo e os escopos forem de produto. Client de plataforma sai sem tenant.</li>
+<li><b>Pessoa.</b> Perfis e escopos são conferidos no cadastro a cada emissão, nunca só copiados do token anterior. Por isso um perfil retirado some na renovação seguinte.</li>
+<li><b>Elevação.</b> Troca o token da pessoa por um de leitura de logs em qualquer tenant. Exige concessão vigente e um único escopo, <b>logstream</b>.</li>
+<li><b>Operador designado.</b> Exige designação na configuração, sessão ainda válida, segundo fator cadastrado e autenticação recente feita com ele.</li>
+<li>Nas duas trocas, a trilha é gravada antes da emissão. Sem trilha configurada, ou se a gravação falhar, não há token.</li>
+<li>As duas trocas recusam token já trocado, e toda recusa delas tem a mesma resposta, para não revelar se a conta existe.</li>
+</ol>
+<h3>Arquivos, a partir de src/</h3><div class="files" data-f="tk"></div>
+</section>
+
+<section id="isolamento">
+<h2>Nível 4: isolamento de tenant no SecureGate</h2>
+<p>O banco do SecureGate guarda dado de todos os tenants. A mesma regra é aplicada duas vezes: pelo EF Core e pelo próprio banco.</p>
+<figure><div class="scroll" data-d="iso"></div>
+<figcaption>A interface no centro é a fonte única do escopo. O contexto do EF e o interceptor leem o mesmo valor, e nenhum dos dois decide o tenant por conta própria.</figcaption></figure>
+<h3>Como funciona</h3>
+<ol>
+<li>A rota entra no escopo do tenant do endereço. Telas de login e emissão de token, em que o tenant ainda não é conhecido, entram em modo plataforma com um motivo escrito.</li>
+<li>O filtro do EF limita a leitura. Gravar uma entidade de outro tenant lança exceção antes de chegar ao banco.</li>
+<li>Ao abrir a conexão, o interceptor grava o escopo na sessão do banco, e a política de linha confere cada leitura e gravação.</li>
+<li>Se o escopo mudar com a conexão aberta, o próximo comando é recusado, para o banco não responder pelo escopo antigo.</li>
+<li>Sem escopo, o banco não devolve linha nenhuma das tabelas protegidas. No SQL Server o valor gravado não pode ser trocado na mesma conexão; no PostgreSQL pode, e esse limite está registrado na ADR-0041.</li>
+<li>Fora de desenvolvimento, o serviço recusa subir com credencial dona do banco, porque o dono pode desligar a política. Todo uso do modo plataforma está numa lista conferida por teste.</li>
+</ol>
+<h3>Arquivos, a partir de src/</h3><div class="files" data-f="iso"></div>
+</section>
+
+<section id="ingestao">
+<h2>Nível 4: fila de ingestão do LogStream</h2>
+<p>A requisição só valida e enfileira. Quem grava é um serviço em segundo plano, fora da requisição, e por isso cada item carrega o tenant.</p>
+<figure><div class="scroll" data-d="ing"></div>
+<figcaption>O desenho mostra o caso do log comum. Os casos de uso de lote, processo, detalhe e chamada de API entram na mesma fila.</figcaption></figure>
+<h3>Como funciona</h3>
+<ol>
+<li>O caso de uso valida tamanho e conteúdo e pede a entrada na fila, que nunca espera por vaga.</li>
+<li>Com vaga, a resposta é <b>202</b>. Com a fila cheia, é <b>503</b>, e quem chamou decide repetir. A capacidade padrão é de 10.000 itens.</li>
+<li>O serviço de gravação lê um item por vez, abre um escopo novo e restaura o tenant. Cada tipo de item sabe em que repositório se gravar.</li>
+<li>Se a gravação falhar, o erro vai para o log do próprio serviço e o item é descartado, sem nova tentativa.</li>
+<li>Num lote, a fila pode encher no meio. Os itens que já entraram serão gravados, e quem repetir o lote inteiro os duplica.</li>
+</ol>
+<h3>Arquivos, a partir de src/</h3><div class="files" data-f="ing"></div>
+</section>
+
+<section id="jobs">
+<h2>Nível 4: despacho com jobs do NotificationHub</h2>
+<p>O registro da notificação e o job que a entrega são separados. O registro guarda o status; o job, guardado pelo Hangfire, garante a tentativa.</p>
+<figure><div class="scroll" data-d="job"></div>
+<figcaption>E-mail e canais externos seguem o mesmo molde: porta no caso de uso, agendador, executor com tenant e job. A caixa in-app fica fora, porque gravar já é entregar.</figcaption></figure>
+<h3>Como funciona</h3>
+<ol>
+<li>O caso de uso grava a notificação como pendente no banco do tenant e só depois cria o job, imediato ou agendado.</li>
+<li>São dois bancos, sem transação comum. Se a criação do job falhar, o registro fica pendente sem job que o entregue.</li>
+<li>O job leva só o tenant e o identificador da notificação. Conteúdo e destino são lidos do banco na hora do envio.</li>
+<li>O executor restaura o tenant antes de resolver o job, para o banco certo ser aberto.</li>
+<li>Se o envio falhar, o job marca a notificação como falha e relança o erro. O Hangfire tenta de novo até cinco vezes, e um sucesso posterior troca o status para enviado.</li>
+<li>Canal externo sem provedor, sem destino ou desativado marca a falha sem relançar, porque repetir não resolveria.</li>
+</ol>
+<h3>Arquivos, a partir de src/</h3><div class="files" data-f="job"></div>
+</section>
+
+<footer><p>Levantado do código em 17/12/2026, no commit c4a3608. O nível 4 cobre só os quatro trechos mais difíceis de seguir pelo código, com assinaturas e parâmetros abreviados. As decisões por trás de cada desenho estão em docs/adr/secco-platform-adrs.md.</p></footer>
+
+<script>
+{
+// n: id, tipo, x, y, w, h, nome, tecnologia, descrição, {go: link, more: detalhe da tabela, src: caminhos a partir de src/}
+// e: de, para, caminho "x,y x,y", rótulo, tecnologia, [x do rótulo, y, alinhamento, largura], assíncrona
+const D={
+ctx:{W:1240,H:690,t:'Contexto do sistema: pessoas e sistemas em volta da Secco Platform',b:[],n:[
+['op','person',80,60,260,120,'Operador da instalação','Pessoa','Administra tenants, pessoas, bancos e lê logs'],
+['pe','person',490,60,260,120,'Pessoa do tenant','Pessoa','Usuário ou administrador de uma empresa atendida'],
+['ad','external',900,60,260,120,'Sistemas adotantes','Sistema de software','Produtos da empresa, como a Intranet, feitos sobre a plataforma'],
+['sp','system',420,310,400,150,'Secco Platform','Sistema de software','Identidade, observabilidade, notificações e console de operação, adotáveis em separado',{go:'#containers'}],
+['en','external',80,580,260,100,'Microsoft Entra ID','Sistema de software','Diretório da empresa, por tenant'],
+['em','external',490,580,260,100,'Serviço de e-mail','Sistema de software','Servidor SMTP ou SendGrid'],
+['te','external',900,580,260,100,'Microsoft Teams e Slack','Sistema de software','Canais de conversa da empresa']],e:[
+['op','sp','210,180 210,385 420,385','Administra a instalação','HTTPS',[210,270,'middle',170]],
+['pe','sp','620,180 620,310','Faz login e cuida da própria conta','HTTPS',[620,238,'middle',170]],
+['pe','ad','750,120 900,120','Usa','HTTPS',[825,114,'middle',100]],
+['ad','sp','1030,180 1030,385 820,385','Autentica pessoas, grava logs e trilha, pede notificações','OIDC, JSON/HTTPS',[1030,262,'middle',200]],
+['sp','en','490,460 490,520 210,520 210,580','Delega o login, lê grupos e pessoas','OIDC, Microsoft Graph',[340,512,'middle',250]],
+['sp','em','620,460 620,580','Envia convites e notificações','SMTP ou HTTPS',[620,512,'middle',130]],
+['sp','te','750,460 750,520 1030,520 1030,580','Publica mensagens','Webhook HTTPS',[900,512,'middle',200]]]},
+
+cont:{W:1570,H:1190,t:'Containers da Secco Platform',b:[[20,290,1326,680,'Secco Platform','Sistema de software'],[745,625,585,190,'Um banco por tenant em cada produto','']],n:[
+['op','person',40,60,220,110,'Operador da instalação','Pessoa',''],
+['pe','person',380,60,260,110,'Pessoa do tenant','Pessoa',''],
+['ad','external',770,60,230,110,'Sistemas adotantes','Sistema de software','Como a Intranet'],
+['ap','container',40,370,220,150,'AdminPortal','ASP.NET Core, Blazor Server','Console de operação da instalação',{go:'#adminportal',more:'Sem banco próprio. Guarda em volume só as chaves que protegem o cookie.',src:['AdminPortal/Secco.AdminPortal']}],
+['sg','container',380,370,260,150,'SecureGate','ASP.NET Core, OpenIddict, Identity','Login, tokens, tenants, perfis e permissões',{go:'#securegate',more:'As telas de login e conta e a API de gestão rodam no mesmo processo.',src:['SecureGate/Secco.SecureGate.Api','SecureGate/Secco.SecureGate.Application','SecureGate/Secco.SecureGate.Domain','SecureGate/Secco.SecureGate.Infrastructure']}],
+['ls','container',770,370,230,150,'LogStream','ASP.NET Core, Minimal API','Logs, processos, chamadas de API e trilha',{go:'#logstream',more:'Lê do SecureGate os tenants e as permissões, com cache curto. Permissão indisponível significa acesso negado.',src:['LogStream/Secco.LogStream.Api','LogStream/Secco.LogStream.Application','LogStream/Secco.LogStream.Domain','LogStream/Secco.LogStream.Infrastructure']}],
+['nh','container',1070,370,220,150,'NotificationHub','ASP.NET Core, Hangfire','E-mail, caixa in-app, Teams e Slack',{go:'#notificationhub',more:'API e execução de jobs no mesmo processo.',src:['NotificationHub/Secco.NotificationHub.Api','NotificationHub/Secco.NotificationHub.Application','NotificationHub/Secco.NotificationHub.Domain','NotificationHub/Secco.NotificationHub.Infrastructure']}],
+['dsg','db',40,650,220,120,'Banco do SecureGate','SQL Server ou PostgreSQL','Identidade e catálogo cifrado',{more:'Único banco com dado de vários tenants, por isso protegido por Row-Level Security e por uma credencial de runtime que não é dona dele.',src:['SecureGate/Secco.SecureGate.Migrations.SqlServer','SecureGate/Secco.SecureGate.Migrations.Postgres']}],
+['dls','db',770,650,230,120,'Bancos de log','SQL Server ou PostgreSQL','Um por tenant',{more:'Migrados na tarefa migrate ou, para tenant novo, no primeiro uso.',src:['LogStream/Secco.LogStream.Migrations.SqlServer','LogStream/Secco.LogStream.Migrations.Postgres']}],
+['dnh','db',1070,650,220,120,'Bancos de notificação','SQL Server ou PostgreSQL','Um por tenant',{more:'Mesma regra de migração dos bancos de log.',src:['NotificationHub/Secco.NotificationHub.Migrations.SqlServer','NotificationHub/Secco.NotificationHub.Migrations.Postgres']}],
+['dq','db',1070,840,220,110,'Fila de jobs','SQL Server, Hangfire','Um para a instalação',{more:'Só SQL Server. O serviço recusa subir fora de desenvolvimento se o schema não existir.',src:['NotificationHub/Secco.NotificationHub.Infrastructure/BackgroundJobs']}],
+['en','external',380,1065,260,100,'Microsoft Entra ID','Sistema de software','Login e Microsoft Graph'],
+['em','external',770,1065,230,100,'Serviço de e-mail','Sistema de software','SMTP ou SendGrid'],
+['te','external',1070,1065,220,100,'Teams e Slack','Sistema de software','']],e:[
+['op','ap','130,170 130,370','Opera a instalação','HTTPS, WebSocket',[130,232,'middle',130]],
+['pe','sg','490,170 490,370','Faz login e cuida da conta','HTTPS',[480,232,'end',130]],
+['pe','ad','640,115 770,115','Usa','HTTPS',[705,109,'middle',100]],
+['ad','sg','800,170 800,215 590,215 590,370','Login, tokens e gestão do próprio tenant','OIDC, JSON/HTTPS',[690,208,'middle',175]],
+['ad','ls','885,170 885,370','Grava logs e trilha, consulta','JSON/HTTPS',[885,260,'middle',130]],
+['ad','nh','970,170 970,215 1180,215 1180,370','Pede notificações e lê a caixa','JSON/HTTPS',[1090,208,'middle',200]],
+['ap','ls','210,370 210,330 815,330 815,370','Lê e exporta logs e trilha','JSON/HTTPS',[335,324,'middle',190]],
+['ap','sg','260,445 380,445','Login e gestão em nome do operador','OIDC, JSON',[320,422,'middle',95]],
+['sg','ls','640,400 770,400','Grava a trilha','Opcional',[705,392,'middle',120]],
+['ls','sg','770,480 640,480','Tenants, permissões e sessão','JSON/HTTPS',[705,452,'middle',110]],
+['nh','sg','1100,520 1100,575 600,575 600,520','Tenants, permissões e sessão','JSON/HTTPS',[760,568,'middle',230]],
+['sg','dsg','400,520 400,580 150,580 150,650','Lê e grava','EF Core',[270,574,'middle',120]],
+['ls','dls','885,520 885,650','Lê e grava','EF Core',[885,600,'middle',100]],
+['nh','dnh','1200,520 1200,650','Lê e grava','EF Core',[1200,592,'middle',100]],
+['sg','dls','550,520 550,720 745,720','Cria e sonda os bancos','SQL',[650,713,'middle',170]],
+['nh','dq','1290,480 1334,480 1334,895 1290,895','Guarda jobs','',[1334,575,'middle',50]],
+['sg','en','440,520 440,1065','Delega o login, lê grupos e pessoas','OIDC, Graph',[430,860,'end',150]],
+['sg','em','495,520 495,1020 850,1020 850,1065','Envia convites e recuperação de senha','SMTP ou HTTPS',[668,1013,'middle',300]],
+['nh','em','1290,440 1365,440 1365,1020 920,1020 920,1065','Envia e-mails','SMTP ou HTTPS',[1140,1013,'middle',200]],
+['nh','te','1290,400 1390,400 1390,1115 1290,1115','Publica mensagens','Webhook HTTPS',[1400,740,'start',120]]]},
+
+sg:{W:1520,H:1210,t:'Componentes do SecureGate',b:[[15,225,1490,740,'SecureGate','Container: ASP.NET Core',630]],n:[
+['pe','person',40,55,220,100,'Pessoa do tenant','Pessoa',''],
+['en','external',344,55,220,100,'Microsoft Entra ID','Sistema de software','Login e Graph'],
+['ad','external',648,55,220,100,'Sistemas adotantes','Sistema de software',''],
+['ap','container',952,55,220,100,'AdminPortal','Blazor Server',''],
+['pr','container',1256,55,220,100,'LogStream e NotificationHub','ASP.NET Core',''],
+['ui','component',40,290,220,145,'Telas de login e conta','Razor Pages','Senha, segundo fator, e-mail e nome da própria pessoa',{more:'Login, convite, recuperação de senha, troca de e-mail e segundo fator por aplicativo autenticador, obrigatório para o operador.',src:['SecureGate/Secco.SecureGate.Api/Pages']}],
+['fe','component',344,290,220,145,'Login federado','OpenID Connect','Recebe a volta do Entra e casa a conta da plataforma',{more:'O token do Entra nunca chega aos produtos. A conta é reconhecida pelo identificador imutável do diretório e, no primeiro acesso, pelo e-mail dentro do diretório registrado.',src:['SecureGate/Secco.SecureGate.Api/Endpoints/FederatedLoginEndpoints.cs','SecureGate/Secco.SecureGate.Api/Identity/EntraSignInProcessor.cs','SecureGate/Secco.SecureGate.Api/Identity/DirectSignInPolicy.cs']}],
+['oi','component',648,290,220,145,'Servidor OIDC','OpenIddict','Emite, renova e troca tokens; encerra a sessão',{go:'#tokens',more:'Authorization code com PKCE, refresh, client credentials e token exchange, este para elevação de leitura de logs e para o operador designado. Clients, autorizações e tokens ficam no banco.',src:['SecureGate/Secco.SecureGate.Api/Endpoints/InteractiveEndpoints.cs','SecureGate/Secco.SecureGate.Api/Endpoints/TokenEndpoints.cs','SecureGate/Secco.SecureGate.Api/Identity/OidcPrincipalBuilder.cs']}],
+['ge','component',952,290,220,145,'APIs de gestão','Minimal API','Tenants, pessoas, perfis, clients, federação e bancos',{more:'Cada rota exige um escopo e entra no tenant do endereço. As que aceitam autoridade de tenant estão em listas versionadas, conferidas por teste.',src:['SecureGate/Secco.SecureGate.Api/Endpoints','SecureGate/Secco.SecureGate.Api/Authorization','SecureGate/Secco.SecureGate.Api/Tenancy']}],
+['le','component',1256,290,220,145,'APIs de leitura','Minimal API','Catálogo de tenants, permissões, sessão e diretório',{more:'Servem aos produtos, cada uma com escopo próprio e mínimo. O diretório de pessoas atende aos sistemas adotantes.',src:['SecureGate/Secco.SecureGate.Api/Endpoints/CatalogEndpoints.cs','SecureGate/Secco.SecureGate.Api/Endpoints/AuthorizationEndpoints.cs','SecureGate/Secco.SecureGate.Api/Endpoints/DirectoryEndpoints.cs']}],
+['cr','component',40,565,220,140,'Credenciais','Casos de uso','Convite, recuperação, troca de senha e segundo fator',{more:'A conta nasce sem senha. Os links usam o endereço público configurado, nunca o da requisição.',src:['SecureGate/Secco.SecureGate.Application/Credentials','SecureGate/Secco.SecureGate.Infrastructure/Credentials']}],
+['sy','component',344,565,220,140,'Sincronismo do diretório','BackgroundService','Contas, perfis, cargo e gestor vindos dos grupos',{more:'Roda no login federado e em ciclo periódico, com uma única instância por vez. Para quando a mudança atinge gente demais de uma vez.',src:['SecureGate/Secco.SecureGate.Application/Federation','SecureGate/Secco.SecureGate.Infrastructure/Federation']}],
+['se','component',648,565,220,140,'Sessões','Casos de uso','Confere o estado da conta e revoga sessões',{more:'Revogar troca a versão da sessão gravada no token. Os produtos percebem quando o cache curto deles vence.',src:['SecureGate/Secco.SecureGate.Application/Sessions','SecureGate/Secco.SecureGate.Infrastructure/Sessions','SecureGate/Secco.SecureGate.Api/Identity/AccountStateGuard.cs']}],
+['uc','component',952,565,220,140,'Casos de uso de gestão e leitura','Handlers','Regras de tenant, pessoa, perfil, client e permissão',{more:'Devolvem erro de negócio como valor, sem exceção. Só aceitam acrescentar a um perfil permissão que algum produto publicou.',src:['SecureGate/Secco.SecureGate.Application/Tenants','SecureGate/Secco.SecureGate.Application/Users','SecureGate/Secco.SecureGate.Application/Roles','SecureGate/Secco.SecureGate.Application/Members','SecureGate/Secco.SecureGate.Application/Clients','SecureGate/Secco.SecureGate.Application/Permissions']}],
+['pv','component',1256,565,220,140,'Provisionamento de bancos','SqlClient','Gera o script ou cria banco e login do tenant',{more:'O login criado é dono só do próprio banco. A criação automática é opcional; sem ela, um DBA aplica o script. Só SQL Server.',src:['SecureGate/Secco.SecureGate.Application/Provisioning','SecureGate/Secco.SecureGate.Infrastructure/Provisioning']}],
+['db','component',344,825,524,105,'Persistência com isolamento de tenant','EF Core, Secco.SDK.EntityFrameworkCore','Filtra por tenant, abre o contexto do banco e cifra connection strings',{go:'#isolamento',more:'O escopo da requisição vira filtro do EF e contexto da conexão. Connection strings são gravadas com AES-256-GCM.',src:['SecureGate/Secco.SecureGate.Infrastructure/Contexts/SecureGateDbContext.cs','SecureGate/Secco.SecureGate.Infrastructure/Tenancy','SecureGate/Secco.SecureGate.Infrastructure/Repositories']}],
+['au','component',952,825,220,105,'Trilhas de autoridade','Secco.LogStream.Client','Registram quem agiu e em qual tenant',{more:'Gestão do próprio tenant e sincronismo do diretório gravam no banco do SecureGate. Elevação, credenciais e concessões de admin gravam no LogStream. Nas autoridades delegadas, trilha que falha impede a operação.',src:['SecureGate/Secco.SecureGate.Application/TenantAdministration','SecureGate/Secco.SecureGate.Infrastructure/TenantAdministration','SecureGate/Secco.SecureGate.Infrastructure/Elevation']}],
+['em','external',40,1085,220,100,'Serviço de e-mail','Sistema de software',''],
+['dsg','db',496,1085,220,105,'Banco do SecureGate','SQL Server ou PostgreSQL',''],
+['ls','container',952,1085,220,100,'LogStream','ASP.NET Core',''],
+['dt','db',1256,1085,220,105,'Bancos dos tenants','SQL Server','']],e:[
+['pe','ui','150,155 150,290','Entra e cuida da conta','HTTPS',[150,198,'middle',130]],
+['fe','en','470,290 470,155','Desafia o login','OIDC',[480,198,'start',110]],
+['ad','oi','758,155 758,290','Login e tokens','OIDC, OAuth 2',[750,186,'end',110]],
+['ad','ge','840,155 840,178 1000,178 1000,290','Gere o próprio tenant','JSON/HTTPS',[912,202,'middle',120]],
+['ap','oi','980,155 980,250 820,250 820,290','Login','OIDC',[890,256,'middle',60]],
+['ap','ge','1090,155 1090,290','Gere a instalação','JSON/HTTPS',[1100,198,'start',130]],
+['pr','le','1366,155 1366,290','Tenants, permissões e sessão','JSON/HTTPS',[1366,194,'middle',140]],
+['oi','ui','680,290 680,258 220,258 220,290','Sem sessão, pede o login','Redirect',[575,252,'middle',200]],
+['ui','fe','260,345 344,345','Entrar com Microsoft','',[292,330,'middle',76]],
+['oi','fe','648,375 564,375','Login direto','',[606,360,'middle',60]],
+['ui','cr','150,435 150,565','Aciona','',[150,505,'middle',90]],
+['sy','en','344,610 318,610 318,185 400,185 400,155','Lê grupos e pessoas','Microsoft Graph',[310,478,'end',100]],
+['fe','sy','480,435 480,565','Atualiza conta e perfis no login','',[480,490,'middle',140]],
+['oi','db','690,435 690,530 606,530 606,825','Clients e tokens','',[640,524,'middle',120]],
+['oi','se','790,435 790,565','Confere a conta antes de emitir','',[790,490,'middle',140]],
+['ge','uc','1010,435 1010,565','Executa','',[1010,505,'middle',70]],
+['le','uc','1330,435 1330,500 1120,500 1120,565','Consulta','',[1225,496,'middle',80]],
+['uc','se','952,660 868,660','Revoga sessões','',[910,644,'middle',70]],
+['sy','se','564,660 648,660','Revoga','',[626,654,'middle',60]],
+['cr','se','220,705 220,762 700,762 700,705','Revoga sessões ao mudar a credencial','',[400,756,'middle',260]],
+['uc','pv','1172,635 1256,635','Cria banco','',[1214,620,'middle',60]],
+['cr','db','170,705 170,877 344,877','Lê e grava','',[260,871,'middle',100]],
+['sy','db','454,705 454,825','Lê e grava','',[454,803,'middle',90]],
+['se','db','800,705 800,825','Lê e grava','',[800,772,'middle',60]],
+['uc','db','985,705 985,790 850,790 850,825','Lê e grava','',[925,784,'middle',80]],
+['uc','au','1080,705 1080,825','Registra quem mandou','',[1090,765,'start',110]],
+['au','db','952,877 868,877','Trilha do tenant','',[910,862,'middle',70]],
+['cr','em','90,705 90,1085','Envia links','SMTP ou HTTPS',[90,1005,'middle',120]],
+['db','dsg','606,930 606,1085','Lê e grava','SQL',[606,1010,'middle',100]],
+['au','ls','1062,930 1062,1085','Grava a trilha','JSON/HTTPS',[1062,1010,'middle',120]],
+['pv','dt','1366,705 1366,1085','Cria e sonda','SQL',[1366,1010,'middle',110]]]},
+
+ls:{W:1510,H:1200,t:'Componentes do LogStream',b:[[20,225,1165,780,'LogStream','Container: ASP.NET Core']],n:[
+['ad','external',60,55,220,100,'Sistemas adotantes','Sistema de software',''],
+['ap','container',640,55,220,100,'AdminPortal','Blazor Server',''],
+['sg','container',1270,450,220,110,'SecureGate','ASP.NET Core',''],
+['pl','component',60,285,1090,85,'Pipeline da plataforma','Secco.SDK.AspNetCore','Correlação, autenticação, tenant e autorização, sempre nesta ordem',{more:'Valida o token, a versão da sessão e a permissão exigida pela rota. Cabeçalho de tenant diferente do tenant do token é recusado aqui.',src:['SDK/Secco.SDK.AspNetCore','LogStream/Secco.LogStream.Api/Program.cs']}],
+['el','component',60,450,510,110,'Endpoints de log','Minimal API','Logs, processos com detalhes e chamadas de API, um a um ou em lote',{more:'Lote disponível para logs e para detalhes de processo.',src:['LogStream/Secco.LogStream.Api/Endpoints/LogEntryEndpoints.cs','LogStream/Secco.LogStream.Api/Endpoints/LogProcessEndpoints.cs','LogStream/Secco.LogStream.Api/Endpoints/ApiCallLogEndpoints.cs']}],
+['ea','component',640,450,220,110,'Endpoints de auditoria','Minimal API','Grava, consulta e exporta',{more:'A exportação tem permissão própria e limite por pessoa.',src:['LogStream/Secco.LogStream.Api/Endpoints/AuditEntryEndpoints.cs','LogStream/Secco.LogStream.Api/Endpoints/ExportRateLimiting.cs']}],
+['cl','component',930,450,220,110,'Cliente do SecureGate','Secco.SecureGate.Client','Catálogo, permissões e sessão, com cache',{more:'Autentica por client credentials. Se o catálogo ficar fora do ar, o último valor conhecido segue valendo; permissão, não.',src:['SecureGate/Secco.SecureGate.Client']}],
+['hi','component',60,650,220,120,'Ingestão','Casos de uso','Valida, limita e enfileira',{more:'Cabeçalhos sensíveis das chamadas de API são mascarados antes de entrar na fila.',src:['LogStream/Secco.LogStream.Application/LogEntries','LogStream/Secco.LogStream.Application/LogProcesses','LogStream/Secco.LogStream.Application/ApiCalls']}],
+['hc','component',350,650,220,120,'Consulta','Casos de uso','Busca paginada e detalhe',{more:'Leitura direta no banco do tenant da requisição.',src:['LogStream/Secco.LogStream.Application/LogEntries/SearchLogEntriesHandler.cs','LogStream/Secco.LogStream.Application/LogProcesses/SearchLogProcessesHandler.cs','LogStream/Secco.LogStream.Application/ApiCalls/SearchApiCallLogsHandler.cs']}],
+['ha','component',640,650,220,120,'Auditoria','Casos de uso','Grava a trilha sem fila',{more:'Exportar também é auditado: o registro sai antes do arquivo.',src:['LogStream/Secco.LogStream.Application/Audit']}],
+['ex','component',930,650,220,120,'Exportador','Secco.SDK.Documents','Gera planilha ou PDF com memória constante',{more:'Gravadores próprios, sem biblioteca de terceiros. Nenhuma célula vira fórmula.',src:['SDK/Secco.SDK.Documents']}],
+['fq','component',60,860,220,115,'Fila de ingestão','Channel limitado','Guarda o item com o tenant dele',{go:'#ingestao',more:'Em memória e com capacidade fixa. O que estiver nela se perde se o processo cair.',src:['LogStream/Secco.LogStream.Infrastructure/Ingestion/LogEntryIngestionChannel.cs','LogStream/Secco.LogStream.Infrastructure/Ingestion/LogEntryIngestionQueue.cs']}],
+['wk','component',350,860,220,115,'Gravador de logs','BackgroundService','Esvazia a fila no banco do tenant',{more:'Abre um escopo por item e restaura o tenant antes de gravar.',src:['LogStream/Secco.LogStream.Infrastructure/Ingestion/LogEntryIngestionWorker.cs']}],
+['rp','component',640,860,220,115,'Repositórios','EF Core, Secco.SDK.EntityFrameworkCore','Abrem o banco do tenant',{more:'Na primeira abertura de um banco de tenant novo, aplicam as migrations.',src:['LogStream/Secco.LogStream.Infrastructure/Repositories','LogStream/Secco.LogStream.Infrastructure/Contexts']}],
+['rt','component',930,860,220,115,'Retenção','BackgroundService','Apaga o que venceu, por classe de dado',{more:'Cada classe tem janela própria. Auditoria não expira por padrão.',src:['LogStream/Secco.LogStream.Infrastructure/Retention']}],
+['dls','db',640,1080,220,105,'Bancos de log','SQL Server ou PostgreSQL','Um por tenant']],e:[
+['ad','pl','170,155 170,285','Grava e consulta','JSON/HTTPS',[170,194,'middle',130]],
+['ap','pl','750,155 750,285','Consulta e exporta como operador','JSON/HTTPS',[750,194,'middle',150]],
+['sg','pl','1380,450 1380,328 1150,328','Grava trilhas de elevação, credenciais e admin','JSON/HTTPS',[1310,302,'middle',200]],
+['pl','el','315,370 315,450','Encaminha','',[315,415,'middle',90]],
+['pl','ea','750,370 750,450','Encaminha','',[750,415,'middle',90]],
+['pl','cl','1040,370 1040,450','Resolve tenant e permissão','',[1040,410,'middle',190]],
+['cl','sg','1150,505 1270,505','Lê com cache','JSON/HTTPS',[1210,490,'middle',90]],
+['el','hi','170,560 170,650','Escrita','',[170,610,'middle',80]],
+['el','hc','460,560 460,650','Leitura','',[460,610,'middle',80]],
+['ea','ha','720,560 720,650','Executa','',[720,610,'middle',80]],
+['ea','ex','820,560 820,605 1040,605 1040,650','Pede o arquivo','',[945,600,'middle',130]],
+['hi','fq','170,770 170,860','Enfileira','',[170,820,'middle',80],1],
+['fq','wk','280,917 350,917','Entrega','',[315,908,'middle',60],1],
+['wk','rp','570,917 640,917','Grava','',[605,908,'middle',60]],
+['hc','rp','460,770 460,815 690,815 690,860','Lê','',[575,810,'middle',60]],
+['ha','rp','780,770 780,860','Grava na hora','',[790,820,'start',110]],
+['rt','rp','930,917 860,917','Apaga','',[895,908,'middle',60]],
+['rp','dls','750,975 750,1080','Lê e grava','SQL',[750,1030,'middle',100]]]},
+
+nh:{W:1510,H:1400,t:'Componentes do NotificationHub',b:[[20,225,1165,990,'NotificationHub','Container: ASP.NET Core, Hangfire',800]],n:[
+['ad','external',350,55,220,100,'Sistemas adotantes','Sistema de software',''],
+['sg','container',1270,450,220,110,'SecureGate','ASP.NET Core',''],
+['pl','component',60,285,1090,85,'Pipeline da plataforma','Secco.SDK.AspNetCore','Correlação, autenticação, tenant e autorização, sempre nesta ordem',{more:'O mesmo componente do LogStream: vem do SDK, e nenhum produto o reescreve.',src:['SDK/Secco.SDK.AspNetCore','NotificationHub/Secco.NotificationHub.Api/Program.cs']}],
+['en','component',60,450,220,110,'Endpoints de notificação','Minimal API','Despacho, lote e consulta de status',{more:'Uma chamada pode pedir vários canais e uma entrega agendada.',src:['NotificationHub/Secco.NotificationHub.Api/Endpoints/NotificationEndpoints.cs']}],
+['ei','component',350,450,220,110,'Endpoints da caixa in-app','Minimal API','Não lidas, contagem e leitura',{more:'Permissões próprias, separadas das de envio.',src:['NotificationHub/Secco.NotificationHub.Api/Endpoints/InAppNotificationEndpoints.cs']}],
+['ec','component',640,450,220,110,'Endpoints de canais','Minimal API','Destino do Teams e do Slack',{more:'Uma configuração por canal em cada tenant.',src:['NotificationHub/Secco.NotificationHub.Api/Endpoints/ChannelConfigurationEndpoints.cs']}],
+['cl','component',930,450,220,110,'Cliente do SecureGate','Secco.SecureGate.Client','Catálogo, permissões e sessão, com cache',{more:'Sem a configuração do SecureGate, vale a configuração local, só para desenvolvimento.',src:['SecureGate/Secco.SecureGate.Client','NotificationHub/Secco.NotificationHub.Api/Extensions/NotificationHubSecureGateExtensions.cs']}],
+['hd','component',60,650,220,120,'Despacho','Casos de uso','Valida, grava por canal e enfileira o envio',{more:'Cada canal vira um registro com status próprio: pendente, enviado ou falhou.',src:['NotificationHub/Secco.NotificationHub.Application/Notifications']}],
+['hi','component',350,650,220,120,'Caixa in-app','Casos de uso','Lista, conta e marca como lida',{more:'Entidade separada da notificação de e-mail, porque o ciclo de vida é outro.',src:['NotificationHub/Secco.NotificationHub.Application/InAppNotifications']}],
+['hc','component',640,650,220,120,'Configuração de canais','Casos de uso','Valida e guarda o webhook',{more:'O endereço do webhook é um segredo: quem o tem publica no canal.',src:['NotificationHub/Secco.NotificationHub.Application/Channels']}],
+['fq','component',60,860,220,115,'Agendadores de envio','IBackgroundJobScheduler','Criam o job com o tenant atual',{more:'Um para e-mail e outro para canais externos, sobre a mesma porta do SDK.',src:['NotificationHub/Secco.NotificationHub.Infrastructure/Email/EmailDispatchScheduler.cs','NotificationHub/Secco.NotificationHub.Infrastructure/Channels/ExternalChannelDispatchScheduler.cs']}],
+['rp','component',350,860,510,115,'Repositórios','EF Core, Secco.SDK.EntityFrameworkCore','Notificações, caixa in-app e canais, no banco do tenant',{more:'Na primeira abertura de um banco de tenant novo, aplicam as migrations.',src:['NotificationHub/Secco.NotificationHub.Infrastructure/Repositories','NotificationHub/Secco.NotificationHub.Infrastructure/Contexts']}],
+['hf','component',60,1070,220,115,'Executor de jobs','Hangfire','Restaura o tenant e tenta de novo se falhar',{go:'#jobs',more:'O job que falha marca o registro e relança o erro; quem decide repetir é o Hangfire.',src:['SDK/Secco.SDK.AspNetCore/BackgroundJobs']}],
+['je','component',350,1070,220,115,'Job de e-mail','Secco.SDK.Email','Envia e atualiza o status',{more:'O provedor, SMTP ou SendGrid, sai da configuração.',src:['NotificationHub/Secco.NotificationHub.Infrastructure/Email/SendEmailJob.cs','SDK/Secco.SDK.Email']}],
+['jc','component',640,1070,220,115,'Job de canais externos','Um provedor por ferramenta','Monta o formato do Teams ou do Slack',{more:'A resposta da ferramenta não entra na mensagem de erro, porque pode repetir o conteúdo enviado.',src:['NotificationHub/Secco.NotificationHub.Infrastructure/Channels']}],
+['dnh','db',1270,862,220,112,'Bancos de notificação','SQL Server ou PostgreSQL','Um por tenant'],
+['dq','db',60,1280,220,105,'Fila de jobs','SQL Server',''],
+['em','external',350,1280,220,100,'Serviço de e-mail','Sistema de software',''],
+['te','external',640,1280,220,100,'Teams e Slack','Sistema de software','']],e:[
+['ad','pl','460,155 460,285','Pede notificações e lê a caixa','JSON/HTTPS',[460,194,'middle',150]],
+['pl','en','170,370 170,450','Encaminha','',[170,415,'middle',90]],
+['pl','ei','460,370 460,450','Encaminha','',[460,415,'middle',90]],
+['pl','ec','750,370 750,450','Encaminha','',[750,415,'middle',90]],
+['pl','cl','1040,370 1040,450','Resolve tenant e permissão','',[1040,410,'middle',190]],
+['cl','sg','1150,505 1270,505','Lê com cache','JSON/HTTPS',[1210,490,'middle',90]],
+['en','hd','170,560 170,650','Executa','',[170,610,'middle',80]],
+['ei','hi','460,560 460,650','Executa','',[460,610,'middle',80]],
+['ec','hc','750,560 750,650','Executa','',[750,610,'middle',80]],
+['hd','fq','130,770 130,860','Enfileira ou agenda','',[130,812,'middle',90]],
+['hd','rp','240,770 240,818 400,818 400,860','Grava','',[320,813,'middle',70]],
+['hi','rp','490,770 490,860','Lê e grava','',[490,820,'middle',80]],
+['hc','rp','750,770 750,860','Lê e grava','',[750,820,'middle',80]],
+['fq','hf','130,975 130,1070','Cria o job','',[130,1027,'middle',90],1],
+['hf','je','280,1127 350,1127','Executa','',[315,1118,'middle',60],1],
+['hf','jc','230,1070 230,1030 690,1030 690,1070','Executa','',[370,1025,'middle',80],1],
+['je','rp','520,1070 520,975','Status','',[520,1008,'middle',60]],
+['jc','rp','790,1070 790,975','Canal e status','',[790,1018,'middle',110]],
+['rp','dnh','860,917 1270,917','Lê e grava','SQL',[1065,910,'middle',120]],
+['hf','dq','170,1185 170,1280','Guarda os jobs','SQL',[170,1234,'middle',120]],
+['je','em','460,1185 460,1280','Envia','SMTP ou HTTPS',[460,1234,'middle',120]],
+['jc','te','750,1185 750,1280','Publica','Webhook HTTPS',[750,1234,'middle',120]]]},
+
+ap:{W:1220,H:1130,t:'Componentes do AdminPortal',b:[[18,225,1172,695,'AdminPortal','Container: ASP.NET Core, Blazor Server',480]],n:[
+['op','person',640,55,220,100,'Operador da instalação','Pessoa',''],
+['lo','component',60,290,220,125,'Login e sessão','Cookie, OpenID Connect','Autentica no SecureGate e confere a sessão',{more:'Authorization code com PKCE. A cada requisição, o cookie é conferido contra a versão da sessão; as páginas exigem o perfil de operador.',src:['AdminPortal/Secco.AdminPortal/Authentication','AdminPortal/Secco.AdminPortal/Endpoints/AuthenticationEndpoints.cs']}],
+['pg','component',350,290,800,125,'Páginas do console','Blazor Server','Tenants, bancos, federação, clients, pessoas, perfis, catálogo de permissões, logs e trilha',{more:'O secret de um client aparece uma única vez e vive só no estado da página.',src:['AdminPortal/Secco.AdminPortal/Components']}],
+['co','component',60,530,220,125,'Cofre de tokens','Secco.SDK.RelyingParty','Guarda e renova o token do operador no servidor',{more:'Renova sob demanda, com refresh token rotacionado. O cookie leva só o identificador da sessão.',src:['SDK/Secco.SDK.RelyingParty','AdminPortal/Secco.AdminPortal/Authentication/BlazorSeccoUserContext.cs']}],
+['sv','component',350,530,220,125,'Serviços de gestão','Serviços por assunto','Tenants, pessoas, perfis, clients e permissões',{more:'Traduzem o erro da API para uma mensagem de tela.',src:['AdminPortal/Secco.AdminPortal/Services/ITenantAdminService.cs','AdminPortal/Secco.AdminPortal/Services/IUserAdminService.cs','AdminPortal/Secco.AdminPortal/Services/IRoleAdminService.cs','AdminPortal/Secco.AdminPortal/Services/IProductClientAdminService.cs','AdminPortal/Secco.AdminPortal/Services/IPermissionCatalogService.cs']}],
+['lq','component',640,530,220,125,'Consulta de logs','LogStreamQueryService','Lê o tenant que o operador escolheu',{more:'O token do operador não tem tenant; a escolha segue no cabeçalho X-Tenant-Id.',src:['AdminPortal/Secco.AdminPortal/Services/ILogQueryService.cs']}],
+['xp','component',930,530,220,125,'Exportação da trilha','Minimal API','Baixa o arquivo por POST',{more:'Protegida contra envio forjado e sem repetição automática, porque cada pedido grava trilha.',src:['AdminPortal/Secco.AdminPortal/Endpoints/AuditExportEndpoints.cs','AdminPortal/Secco.AdminPortal/Services/AuditExportService.cs']}],
+['cs','component',350,770,220,115,'Client do SecureGate','Secco.SecureGate.Client','Gerado do contrato OpenAPI',{more:'A fábrica anexa o token do operador a cada client criado.',src:['SecureGate/Secco.SecureGate.Client','AdminPortal/Secco.AdminPortal/Services/ISecureGateClientFactory.cs']}],
+['cg','component',640,770,510,115,'Client do LogStream','Secco.LogStream.Client','Gerado do contrato OpenAPI',{more:'Dois registros de HTTP: o da consulta repete em caso de falha, o da exportação não.',src:['LogStream/Secco.LogStream.Client']}],
+['sg','container',60,1010,510,95,'SecureGate','ASP.NET Core',''],
+['ls','container',640,1010,510,95,'LogStream','ASP.NET Core','']],e:[
+['op','pg','750,155 750,290','Opera a instalação','HTTPS, WebSocket',[750,194,'middle',140]],
+['op','lo','640,105 170,105 170,290','Entra','HTTPS',[170,194,'middle',80]],
+['lo','co','170,415 170,530','Guarda os tokens','',[170,478,'middle',130]],
+['pg','sv','460,415 460,530','Chama','',[460,478,'middle',70]],
+['pg','lq','750,415 750,530','Chama','',[750,478,'middle',70]],
+['pg','xp','1040,415 1040,530','Envia formulário','',[1040,478,'middle',130]],
+['sv','co','350,592 280,592','Pede o token','',[315,574,'middle',60]],
+['lq','co','690,655 690,710 230,710 230,655','Pede o token','',[590,704,'middle',100]],
+['xp','co','980,655 980,710 230,710 230,655','Pede o token','',[835,704,'middle',100]],
+['sv','cs','460,655 460,770','Chama','',[460,745,'middle',60]],
+['lq','cg','780,655 780,770','Chama','',[780,745,'middle',60]],
+['xp','cg','1060,655 1060,770','Chama','',[1060,745,'middle',60]],
+['lo','sg','60,350 38,350 38,1057 60,1057','Login e versão da sessão','OIDC, JSON',[48,800,'start',110]],
+['co','sg','190,655 190,1010','Renova tokens','OAuth 2',[200,860,'start',120]],
+['cs','sg','460,885 460,1010','Em nome do operador','JSON/HTTPS',[460,950,'middle',160]],
+['cg','ls','895,885 895,1010','Em nome do operador','JSON/HTTPS',[895,950,'middle',160]]]},
+
+tk:{W:1440,H:1110,t:'Código da emissão e troca de tokens',b:[],n:[
+['te','code',390,30,640,74,'TokenEndpoints','Classe estática',['MapTokenEndpoints()  →  POST /connect/token']],
+['h1','code',40,200,290,92,'HandleClientCredentialsAsync','Método',['sub, scope, role','tenant_id, se client de produto']],
+['h2','code',390,200,290,92,'HandleUserGrantAsync','Método',['sub, role, scope, sver','tenant_id, exceto do operador']],
+['h3','code',740,200,290,92,'HandleElevationAsync','Método',['sub, sver, sem tenant_id','role = installation-log-reader']],
+['h4','code',1090,200,290,92,'HandleDesignatedOperatorAsync','Método',['sub, sver, sem tenant_id','scope = securegate:admin']],
+['ag','code',40,420,290,110,'AccountStateGuard','Classe estática',['CanReceiveTokensAsync(user)','  bloqueio e desativação','  tenant dono ativo']],
+['lt','code',390,420,290,110,'LoginTenantResolver','Classe',['ForRenewal(stored, user)','CanIssueAsync(user, tenantId)','GetRolesAsync(userId, tenantId)']],
+['gr','code',740,420,290,92,'IElevationGrantRepository','Interface',['GetByUserAsync(userId)','  ElevationGrant.IsActiveAt(now)']],
+['de','code',1090,420,290,74,'IInstallationOperatorDesignations','Interface',['IsDesignated(userId)']],
+['tr','code',40,630,290,74,'ITenantRepository','Interface',['GetByIdAsync(tenantId)']],
+['po','code',390,630,290,110,'Políticas de escopo','Classes estáticas',['InstallationOperatorPolicy','TenantAdminScopePolicy','  filtram os escopos pedidos']],
+['ea','code',740,630,290,92,'IElevationAuditor','Interface',['IsConfigured','RecordAsync(record)']],
+['ta','code',1090,630,290,92,'ITenantAdminAuditor','Interface',['IsConfigured','RecordAsync(record)']],
+['le','code',740,800,290,74,'LogStreamElevationAuditor','Classe',['grava no LogStream']],
+['lo','code',1090,800,290,74,'LogStreamTenantAdminAuditor','Classe',['grava no LogStream']],
+['pb','code',390,970,990,110,'OidcPrincipalBuilder','Classe estática',['ForUser(user, roles, scopes, resources, loginTenantId, …)','ForElevation(user, resources, lifetime)','ForDesignatedOperator(user, resources, lifetime)']]],e:[
+['te','h1','450,104 450,150 185,150 185,200','client_credentials','',[310,144,'middle',200]],
+['te','h2','535,104 535,200','authorization_code, refresh_token','',[535,165,'middle',150]],
+['te','h3','885,104 885,200','token-exchange, escopo logstream','',[885,165,'middle',140]],
+['te','h4','980,104 980,150 1235,150 1235,200','token-exchange, escopo securegate:admin','',[1150,144,'middle',300]],
+['h4','ag','1130,292 1130,350 250,350 250,420','','',[0,0]],
+['h3','ag','780,292 780,350 250,350 250,420','','',[0,0]],
+['h2','ag','430,292 430,350 250,350 250,420','1. Confere a conta','',[320,344,'middle',150]],
+['ag','tr','185,530 185,630','Lê o tenant dono','',[195,582,'start',130]],
+['h1','tr','40,246 20,246 20,667 40,667','Confere o tenant do client','',[30,592,'start',110]],
+['h2','lt','535,292 535,420','2. Tenant e perfis do login','',[535,388,'middle',140]],
+['h3','gr','885,292 885,420','2. Concessão vigente','',[885,388,'middle',140]],
+['h4','de','1235,292 1235,420','2. Designação','',[1235,388,'middle',140]],
+['h2','po','390,246 370,246 370,685 390,685','3. Filtra os escopos','',[380,586,'start',200]],
+['h3','ea','740,246 722,246 722,676 740,676','3. Grava a trilha','',[732,586,'start',200]],
+['h4','ta','1090,246 1072,246 1072,676 1090,676','3. Grava a trilha','',[1082,586,'start',200]],
+['le','ea','885,800 885,722','','',[0,0],'impl'],
+['lo','ta','1235,800 1235,722','','',[0,0],'impl'],
+['h2','pb','680,246 698,246 698,970','4. Monta o token','',[690,925,'end',200]],
+['h3','pb','1030,246 1048,246 1048,970','4. Monta o token','',[1040,925,'end',200]],
+['h4','pb','1380,246 1400,246 1400,1025 1380,1025','4. Monta o token','',[1392,925,'end',200]]],
+f:['SecureGate/Secco.SecureGate.Api/Endpoints/TokenEndpoints.cs','SecureGate/Secco.SecureGate.Api/Identity/AccountStateGuard.cs','SecureGate/Secco.SecureGate.Api/Identity/LoginTenantResolver.cs','SecureGate/Secco.SecureGate.Api/Identity/InstallationOperatorPolicy.cs','SecureGate/Secco.SecureGate.Api/Identity/TenantAdminScopePolicy.cs','SecureGate/Secco.SecureGate.Api/Identity/OidcPrincipalBuilder.cs','SecureGate/Secco.SecureGate.Infrastructure/Elevation/LogStreamElevationAuditor.cs','SecureGate/Secco.SecureGate.Infrastructure/TenantAdministration/LogStreamTenantAdminAuditor.cs']},
+
+iso:{W:1400,H:930,t:'Código do isolamento de tenant no SecureGate',b:[],n:[
+['tf','code',40,30,380,74,'TenantScopeEndpointFilter','Filtro de endpoint',['InvokeAsync(): lê o tenant da rota']],
+['ex','code',510,30,380,92,'TenantScopeEndpointExtensions','Classe estática',['RequireTenantScope(routeValueName)','RequirePlatformScope(enter)']],
+['pf','code',980,30,380,74,'PlatformScopePageFilter','Filtro de página',['OnPageHandlerExecutionAsync()']],
+['ts','code',40,235,380,92,'TenantAccessScope','Classe, uma por requisição',['EnterTenant() e EnterPlatform()','Handle.Dispose(): volta ao anterior']],
+['is','code',510,220,380,128,'ITenantAccessScope','Interface',['Mode','TenantId','EnterTenant(tenantId): IDisposable','EnterPlatform(reason): IDisposable']],
+['mo','code',980,225,380,110,'TenantAccessMode','Enum',['None: nada aparece','Tenant: só um tenant','Platform: todos, com motivo']],
+['db','code',40,470,380,110,'SecureGateDbContext','EF Core',['HasQueryFilter("Tenant", …)','SaveChangesAsync()','EnsureWritesStayInScope()']],
+['ic','code',980,470,380,110,'TenantSessionContextInterceptor','Interceptor do EF Core',['ConnectionOpenedAsync()','EnsureScopeUnchanged(command)','secco_mode, secco_tenant']],
+['ck','code',40,730,380,74,'SecureGateRuntimeCredentialCheck','Classe estática',['EnsureRuntimeIsNotOwnerAsync()']],
+['rh','code',510,730,380,92,'TenantRowLevelSecurity','Apoio das migrations',['Create(migrationBuilder, revision)','Drop(migrationBuilder)']],
+['rl','code',980,730,380,128,'pol_tenant_isolation','Row-Level Security, SQL Server',['fn_check_tenant_row','fn_check_role_row','fn_check_user_row','FILTER na leitura, BLOCK na gravação']]],e:[
+['ex','tf','510,67 420,67','Anexa','',[465,59,'middle',80]],
+['tf','is','230,104 230,170 600,170 600,220','Entra no tenant da rota','',[390,163,'middle',220]],
+['ex','is','700,122 700,220','Modo plataforma','',[700,176,'middle',120]],
+['pf','is','1170,104 1170,170 800,170 800,220','Modo plataforma nas telas','',[1010,163,'middle',220]],
+['ts','is','420,281 510,281','','',[0,0],'impl'],
+['is','mo','890,281 980,281','Estado','',[935,273,'middle',80]],
+['db','is','230,470 230,405 620,405 620,348','Lê o escopo a cada consulta','',[420,398,'middle',240]],
+['ic','is','1170,470 1170,405 780,405 780,348','Lê o escopo ao abrir a conexão','',[975,398,'middle',260]],
+['db','ic','420,525 980,525','Abre conexão e executa comandos','',[700,518,'middle',300]],
+['db','rl','230,580 230,655 1060,655 1060,730','Consulta e grava','SQL',[640,648,'middle',200]],
+['ic','rl','1250,580 1250,730','Grava o escopo na sessão','SQL',[1250,640,'middle',120]],
+['rh','rl','890,776 980,776','Cria','',[935,768,'middle',80]],
+['ck','rl','230,804 230,895 1170,895 1170,858','Recusa subir se o runtime puder desligar a política','',[640,888,'middle',420]]],
+f:['SecureGate/Secco.SecureGate.Api/Tenancy/TenantScopeEndpointFilter.cs','SecureGate/Secco.SecureGate.Api/Tenancy/PlatformScopePageFilter.cs','SecureGate/Secco.SecureGate.Application/Tenancy/ITenantAccessScope.cs','SecureGate/Secco.SecureGate.Infrastructure/Tenancy/TenantAccessScope.cs','SecureGate/Secco.SecureGate.Infrastructure/Tenancy/TenantSessionContextInterceptor.cs','SecureGate/Secco.SecureGate.Infrastructure/Contexts/SecureGateDbContext.cs','SecureGate/Secco.SecureGate.Infrastructure/SecureGateRuntimeCredentialCheck.cs','SecureGate/Secco.SecureGate.Migrations.SqlServer/TenantRowLevelSecurity.cs','SecureGate/Secco.SecureGate.Migrations.Postgres/TenantRowLevelSecurity.cs']},
+
+ing:{W:1480,H:990,t:'Código da fila de ingestão do LogStream',b:[],n:[
+['ch','code',40,40,290,92,'CreateLogEntryHandler','Caso de uso',['Handle(command): Result<Guid>','Validate(command, options)']],
+['iq','code',410,40,290,92,'ILogIngestionQueue','Interface',['TryEnqueue(item): EnqueueOutcome','  uma sobrecarga por tipo de item']],
+['eo','code',780,40,290,110,'EnqueueOutcome','Enum',['Enqueued','QueueFull','TenantNotResolved']],
+['tc','code',40,250,290,74,'ITenantContext','Interface do SDK',['TenantId']],
+['qu','code',410,250,290,74,'LogEntryIngestionQueue','Classe, uma por requisição',['Enqueue(workItemFactory)']],
+['cn','code',780,250,290,110,'LogEntryIngestionChannel','Classe, única no processo',['Writer','Reader','Channel limitado, um leitor']],
+['wk','code',1150,250,290,92,'LogEntryIngestionWorker','BackgroundService',['ExecuteAsync(stoppingToken)','LogPersistenceFailure(…)']],
+['wi','code',780,460,290,110,'IngestionWorkItem','Registro abstrato',['TenantId','ItemId','PersistAsync(services, token)']],
+['w1','code',40,680,290,74,'LogEntryWorkItem','Registro',['LogEntry']],
+['w2','code',410,680,290,74,'LogProcessWorkItem','Registro',['LogProcess']],
+['w3','code',780,680,290,74,'LogProcessDetailWorkItem','Registro',['Detail']],
+['w4','code',1150,680,290,74,'ApiCallLogWorkItem','Registro',['ApiCallLog']],
+['r1','code',40,870,290,74,'ILogEntryRepository','Interface',['AddAsync(logEntry)']],
+['r2','code',410,870,660,92,'ILogProcessRepository','Interface',['AddAsync(logProcess)','AddDetailAsync(detail)']],
+['r3','code',1150,870,290,74,'IApiCallLogRepository','Interface',['AddAsync(apiCallLog)']]],e:[
+['ch','iq','330,86 410,86','Pede entrada','',[370,70,'middle',60]],
+['iq','eo','700,86 780,86','Responde','',[740,78,'middle',70]],
+['qu','iq','555,250 555,132','','',[0,0],'impl'],
+['qu','tc','410,287 330,287','Captura o tenant','',[370,271,'middle',62]],
+['qu','cn','700,287 780,287','TryWrite','',[740,279,'middle',70],1],
+['wk','cn','1150,287 1070,287','Lê um a um','',[1110,271,'middle',60],1],
+['cn','wi','925,360 925,460','Transporta','',[925,414,'middle',100]],
+['wk','wi','1295,342 1295,515 1070,515','Restaura o tenant e grava','PersistAsync',[1295,440,'middle',180]],
+['w1','wi','185,680 185,625 925,625 925,570','','',[0,0],'ext'],
+['w2','wi','555,680 555,625 925,625 925,570','','',[0,0],'ext'],
+['w4','wi','1295,680 1295,625 925,625 925,570','','',[0,0],'ext'],
+['w3','wi','925,680 925,570','','',[0,0],'ext'],
+['w1','r1','185,754 185,870','Grava','',[185,815,'middle',80]],
+['w2','r2','555,754 555,870','Grava','',[555,815,'middle',80]],
+['w3','r2','925,754 925,870','Grava','',[925,815,'middle',80]],
+['w4','r3','1295,754 1295,870','Grava','',[1295,815,'middle',80]]],
+f:['LogStream/Secco.LogStream.Application/LogEntries/CreateLogEntryHandler.cs','LogStream/Secco.LogStream.Application/Ingestion/ILogIngestionQueue.cs','LogStream/Secco.LogStream.Infrastructure/Ingestion/LogEntryIngestionQueue.cs','LogStream/Secco.LogStream.Infrastructure/Ingestion/LogEntryIngestionChannel.cs','LogStream/Secco.LogStream.Infrastructure/Ingestion/LogEntryIngestionWorker.cs']},
+
+job:{W:1480,H:1290,t:'Código do despacho com jobs do NotificationHub',b:[],n:[
+['dh','code',40,80,290,74,'DispatchNotificationHandler','Caso de uso',['HandleAsync(command)']],
+['ie','code',410,80,290,74,'IEmailDispatchQueue','Interface',['Enqueue(id, scheduledFor)']],
+['ix','code',780,80,290,74,'IExternalChannelDispatchQueue','Interface',['Enqueue(id, scheduledFor)']],
+['no','code',40,270,290,110,'Notification','Entidade',['Status: Pending, Sent, Failed','MarkAsSent()','MarkAsFailed(reason)']],
+['es','code',410,250,290,74,'EmailDispatchScheduler','Classe',['Enqueue(id, scheduledFor)']],
+['xs','code',780,250,290,74,'ExternalChannelDispatchScheduler','Classe',['Enqueue(id, scheduledFor)']],
+['bs','code',410,430,660,92,'IBackgroundJobScheduler','Interface do SDK',['Enqueue<TJob, TPayload>(tenantId, payload)','Schedule<TJob, TPayload>(tenantId, payload, enqueueAt)']],
+['hs','code',1150,430,290,74,'HangfireBackgroundJobScheduler','Classe do SDK',['IBackgroundJobClient']],
+['jr','code',410,620,660,92,'TenantJobRunner<TJob, TPayload>','Classe do SDK, executada pelo Hangfire',['RunAsync(tenantId, payload, token): SetTenant(tenantId)','AutomaticRetry: até 5 novas tentativas']],
+['ij','code',410,800,660,74,'IBackgroundJob<TPayload>','Interface do SDK',['ExecuteAsync(payload, token)']],
+['s1','code',40,960,290,74,'ISeccoEmailSender','Interface do SDK',['SendAsync(recipient, subject, …)']],
+['je','code',410,960,290,74,'SendEmailJob','Job',['ExecuteAsync(payload, token)']],
+['jx','code',780,960,290,74,'SendExternalChannelJob','Job',['ExecuteAsync(payload, token)']],
+['ep','code',1150,960,290,92,'IExternalChannelProvider','Interface',['Channel','SendAsync(destination, …)']],
+['m1','code',40,1170,290,74,'SeccoSmtpEmailSender','Classe do SDK',['MailKit']],
+['m2','code',410,1170,290,74,'SeccoSendGridEmailSender','Classe do SDK',['SendGrid']],
+['p1','code',780,1170,290,74,'TeamsNotificationProvider','Classe',['BuildAdaptiveCard(subject, body)']],
+['p2','code',1150,1170,290,74,'SlackNotificationProvider','Classe',['SendAsync(destination, …)']]],e:[
+['dh','no','185,154 185,270','1. Cria, pendente','',[185,216,'middle',140]],
+['dh','ie','330,117 410,117','2. E-mail','',[370,109,'middle',70]],
+['dh','ix','185,80 185,40 925,40 925,80','2. Teams e Slack','',[555,34,'middle',200]],
+['es','ie','555,250 555,154','','',[0,0],'impl'],
+['xs','ix','925,250 925,154','','',[0,0],'impl'],
+['es','bs','555,324 555,430','Com o tenant atual','',[555,380,'middle',150]],
+['xs','bs','925,324 925,430','Com o tenant atual','',[925,380,'middle',150]],
+['hs','bs','1150,467 1070,467','','',[0,0],'impl'],
+['hs','jr','1295,504 1295,666 1070,666','Guarda a chamada na fila','Hangfire',[1295,590,'middle',180],1],
+['jr','ij','740,712 740,800','Resolve e executa','',[740,762,'middle',160]],
+['je','ij','555,960 555,874','','',[0,0],'impl'],
+['jx','ij','925,960 925,874','','',[0,0],'impl'],
+['je','no','410,985 370,985 370,325 330,325','Atualiza o status','',[360,700,'end',120]],
+['je','s1','410,1010 330,1010','Envia','',[370,1002,'middle',60]],
+['jx','ep','1070,997 1150,997','Publica','',[1110,989,'middle',70]],
+['m1','s1','185,1170 185,1034','','',[0,0],'impl'],
+['m2','s1','555,1170 555,1105 185,1105 185,1034','','',[0,0],'impl'],
+['p1','ep','925,1170 925,1105 1295,1105 1295,1052','','',[0,0],'impl'],
+['p2','ep','1295,1170 1295,1052','','',[0,0],'impl']],
+f:['NotificationHub/Secco.NotificationHub.Application/Notifications/DispatchNotificationHandler.cs','NotificationHub/Secco.NotificationHub.Domain/Notifications/Notification.cs','NotificationHub/Secco.NotificationHub.Infrastructure/Email','NotificationHub/Secco.NotificationHub.Infrastructure/Channels','SDK/Secco.SDK.AspNetCore/BackgroundJobs','SDK/Secco.SDK.Email']}
+};
+
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pen=document.createElement('canvas').getContext('2d');
+const wrap=(s,w,font)=>{if(!s)return[];pen.font=font;const out=[];let l='';
+ for(const p of s.split(' ')){const t=l?l+' '+p:p;if(l&&pen.measureText(t).width>w){out.push(l);l=p}else l=t}
+ return[...out,l]};
+const F='Archivo,"Segoe UI",sans-serif';
+const line=(x,y,c,s,a='middle')=>`<text x="${x}" y="${y}" class="${c}" text-anchor="${a}">${esc(s)}</text>`;
+
+const code=(id,x,y,w,h,nm,tc,m)=>`<g class="n code" data-id="${id}"><rect class="s" x="${x}" y="${y}" width="${w}" height="${h}"/><rect class="hd" x="${x}" y="${y}" width="${w}" height="46"/>${line(x+w/2,y+20,'nm',nm)}${line(x+w/2,y+37,'tc','['+tc+']')}${m.map((t,i)=>line(x+12,y+65+i*18,'mb',t,'start')).join('')}</g>`;
+
+const node=([id,k,x,y,w,h,nm,tc,ds,o={}])=>{
+ if(k==='code')return code(id,x,y,w,h,nm,tc,ds);
+ const cx=x+w/2,iw=w-22,A=wrap(nm,iw,'700 17px '+F),B=wrap('['+tc+']',iw,'13px '+F),C=wrap(ds,iw,'14px '+F);
+ const H=A.length*20+B.length*16+(C.length?6+C.length*17.5:0)+(o.go?20:0);
+ let t=y+(h-H)/2+(k==='db'?6:0)+15,s='';
+ for(const l of A){s+=line(cx,t,'nm',l);t+=20}t-=3;
+ for(const l of B){s+=line(cx,t,'tc',l);t+=16}t+=7;
+ for(const l of C){s+=line(cx,t,'ds',l);t+=17.5}
+ if(o.go)s+=line(cx,t+2,'go',o.go==='#containers'?'Ver os containers':k==='component'?'Ver o código':'Ver os componentes');
+ const g=k==='db'?`<path class="s" d="M${x} ${y+12}a${w/2} 12 0 0 1 ${w} 0v${h-24}a${w/2} 12 0 0 1 ${-w} 0z"/><path class="lid" d="M${x} ${y+12}a${w/2} 12 0 0 0 ${w} 0"/>`
+  :k==='person'?`<circle class="s" cx="${cx}" cy="${y-14}" r="21"/><rect class="s" x="${x}" y="${y}" width="${w}" height="${h}" rx="34"/>`
+  :`<rect class="s" x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/>`;
+ return o.go?`<a class="n ${k}" data-id="${id}" href="${o.go}">${g}${s}</a>`:`<g class="n ${k}" data-id="${id}">${g}${s}</g>`};
+
+const edge=([a,b,p,l,t,[x,y,an='middle',w=150],as],d)=>{
+ const L=wrap(l,w,'13.5px '+F),T=t?wrap('['+t+']',w,'12.5px '+F):[];
+ let q=y-(L.length+T.length-1)*8,s='';
+ for(const r of L){s+=line(x,q,'',r,an);q+=16}for(const r of T){s+=line(x,q,'tc',r,an);q+=15}
+ return[`<g class="e${as===1?' async':as?' '+as:''}" data-a="${a}" data-b="${b}"><path d="M${p.split(' ').join('L')}" marker-end="url(#${as&&as!==1?'tr':'ah'}-${d})"/></g>`,
+  l?`<g class="e" data-a="${a}" data-b="${b}">${s}</g>`:'']};
+
+const bound=([x,y,w,h,nm,t,tx=x+14])=>`<g class="b"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/>${line(tx,y+h-12,'',nm,'start').replace('</text>',t?` <tspan class="tc">[${esc(t)}]</tspan></text>`:'</text>')}</g>`;
+
+const draw=()=>{for(const el of document.querySelectorAll('[data-d]')){const d=D[el.dataset.d],id=el.dataset.d,E=d.e.map(e=>edge(e,id));
+ el.innerHTML=`<svg viewBox="0 0 ${d.W} ${d.H}" style="width:100%;min-width:${Math.round(d.W*.84)}px;max-width:${d.W}px" role="group" aria-label="${esc(d.t)}"><defs><marker id="ah-${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path class="ah" d="M0 0L10 5L0 10z"/></marker><marker id="tr-${id}" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="15" markerHeight="15" markerUnits="userSpaceOnUse" orient="auto"><path class="tri" d="M1 1L11 6L1 11z"/></marker></defs>${d.b.map(bound).join('')}${E.map(e=>e[0]).join('')}${d.n.map(node).join('')}${E.map(e=>e[1]).join('')}</svg>`}};
+draw();document.fonts?.ready.then(draw);
+
+for(const el of document.querySelectorAll('[data-f]'))el.innerHTML=D[el.dataset.f].f.map(x=>`<code>${esc(x).replace(/[/]/g,'/<wbr>')}</code>`).join('');
+
+for(const el of document.querySelectorAll('[data-t]'))el.innerHTML=`<table><thead><tr><th>${el.dataset.t==='cont'?'Container':'Componente'}</th><th>O que é preciso saber</th><th>Código, a partir de src/</th></tr></thead><tbody>${D[el.dataset.t].n.filter(n=>n[9]?.more).map(n=>`<tr><td>${esc(n[6])}</td><td>${esc(n[9].more)}</td><td>${n[9].src.map(s=>`<code>${esc(s).replace(/[/]/g,"/<wbr>")}</code>`).join('')}</td></tr>`).join('')}</tbody></table>`;
+
+const light=ev=>{const n=ev.target.closest?.('.n'),s=n?.closest('svg');
+ document.querySelectorAll('svg.hl').forEach(v=>v.classList.remove('hl'));if(!n)return;s.classList.add('hl');
+ s.querySelectorAll('.e').forEach(e=>e.classList.toggle('on',e.dataset.a===n.dataset.id||e.dataset.b===n.dataset.id))};
+addEventListener('pointerover',light);addEventListener('focusin',light);
+}
+</script>
+</body>
+</html>
