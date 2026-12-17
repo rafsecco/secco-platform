@@ -170,6 +170,12 @@ services:
         condition: service_started
       securegate-migrate:
         condition: service_completed_successfully
+    environment:
+      <<: *securegate-env
+      # Vazia de propósito: sem isto vale a do appsettings de desenvolvimento, que aponta para
+      # localhost, e a migration do startup falha no log. Aqui o securegate-migrate já migrou, e a
+      # credencial dona do banco fica só nele (ADR-0041).
+      SecureGate__Database__MigrationConnectionString: ""
     ports:
       - "4101:8080"
 
